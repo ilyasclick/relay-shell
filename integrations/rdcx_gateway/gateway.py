@@ -15,6 +15,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from integrations.rdcx_gateway.binary_files import parse_read_response, validate_range
+
 try:
     from integrations.rdcx_gateway.binary_upload import (
         MAX_UPLOAD_BYTES,
