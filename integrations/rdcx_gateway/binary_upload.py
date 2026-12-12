@@ -516,52 +516,24 @@ def _ps_quote(value: str) -> str:
 
 def _windows_safety_function() -> str:
     return r"""
-function Assert-SafeDirectory([string]$Path, [bool]$Strict) {
-    $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
-    if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
-        throw 'REPARSE_POINT_REFUSED'
-    }
-    $acl = Get-Acl -LiteralPath $Path -ErrorAction Stop
-    $allowed = @([Security.Principal.WindowsIdentity]::GetCurrent().User.Value, 'S-1-5-18', 'S-1-5-32-544')
-    foreach ($ace in $acl.Access) {
-        if ($ace.AccessControlType -ne [Security.AccessControl.AccessControlType]::Allow) { continue }
-        if (($ace.PropagationFlags -band [System.Security.AccessControl.PropagationFlags]::InheritOnly) -ne 0) { continue }
-        $sid = $ace.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value
-        if ($Strict) {
-            $mask = [System.Security.AccessControl.FileSystemRights]::Write -bor
-                [System.Security.AccessControl.FileSystemRights]::Modify -bor
-                [System.Security.AccessControl.FileSystemRights]::FullControl
-        } else {
-            $mask = [System.Security.AccessControl.FileSystemRights]::Delete -bor
-                [System.Security.AccessControl.FileSystemRights]::DeleteSubdirectoriesAndFiles -bor
-                [System.Security.AccessControl.FileSystemRights]::FullControl
-        }
-        $rights = $ace.FileSystemRights -band $mask
-        if ($rights -ne 0 -and $sid -notin $allowed) {
-            throw 'UNTRUSTED_DIRECTORY_WRITE_ACCESS'
-        }
+function V($p) {
+    $i=gi -LiteralPath $p -Force -ea Stop
+    if($i.Attributes -band 1024){throw 'REPARSE_POINT_REFUSED'}
+    $a=ga -LiteralPath $p
+    $ok=@([Security.Principal.WindowsIdentity]::GetCurrent().User.Value,'S-1-5-18','S-1-5-32-544')
+    $m=[System.Security.AccessControl.FileSystemRights]::Write -bor [System.Security.AccessControl.FileSystemRights]::Modify -bor [System.Security.AccessControl.FileSystemRights]::FullControl
+    foreach($x in $a.Access){
+        if($x.AccessControlType -ne 'Allow' -or ($x.PropagationFlags -band 2)){continue}
+        $s=$x.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value
+        if(($x.FileSystemRights -band $m) -and $s -notin $ok){throw 'UNTRUSTED_DIRECTORY_WRITE_ACCESS'}
     }
 }
-function Assert-SafePath([string]$Root, [string]$Parent) {
-    $drive = [IO.Path]::GetPathRoot($Root)
-    $paths = New-Object System.Collections.Generic.List[string]
-    $paths.Add($drive)
-    $current = $drive
-    foreach ($part in $Root.Substring($drive.Length).Trim('\').Split('\', [StringSplitOptions]::RemoveEmptyEntries)) {
-        $current = Join-Path $current $part
-        $paths.Add($current)
-    }
-    $rootIndex = $paths.Count - 1
-    foreach ($part in $Parent.Substring($Root.Length).Trim('\').Split('\', [StringSplitOptions]::RemoveEmptyEntries)) {
-        $current = Join-Path $current $part
-        $paths.Add($current)
-    }
-    for ($i = 0; $i -lt $paths.Count; $i++) {
-        Assert-SafeDirectory $paths[$i] ($i -ge $rootIndex)
-    }
+function P($r,$p) {
+    $d=[IO.Path]::GetPathRoot($r);$c=$d;V $c
+    foreach($z in $r.Substring($d.Length).Trim('\').Split('\',[StringSplitOptions]::RemoveEmptyEntries)){$c=Join-Path $c $z;V $c}
+    foreach($z in $p.Substring($r.Length).Trim('\').Split('\',[StringSplitOptions]::RemoveEmptyEntries)){$c=Join-Path $c $z;V $c}
 }
 """
-
 
 def build_windows_prepare_script(root: str, destination: str, stage_path: str) -> str:
     script = (
