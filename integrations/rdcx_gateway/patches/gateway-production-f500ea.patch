@@ -1,6 +1,6 @@
 --- a/gateway.py
 +++ b/gateway.py
-@@ -4,11 +4,13 @@
+@@ -4,12 +4,15 @@
  import base64
  import json
  import os
@@ -10,11 +10,13 @@
  import shlex
  import time
  from pathlib import Path
-+from pydantic import BaseModel
  from typing import Any
++
++from pydantic import BaseModel
  from block_observability import (
      command_fingerprint, command_class, cleaned_summary,
-@@ -50,6 +52,34 @@
+     error_class, report_history,
+@@ -50,6 +53,34 @@
      principal_hash as _tier3_principal_hash,
  )
  
@@ -49,7 +51,7 @@
  AUTH_ENABLED = os.getenv("RDCX_GATEWAY_AUTH_ENABLED", "true").lower() == "true"
  ISSUER = os.getenv("RDCX_GATEWAY_ISSUER", "https://mcp.tdrezerv.com")
  RESOURCE_URL = os.getenv("RDCX_GATEWAY_RESOURCE_URL", "https://mcp.tdrezerv.com/mcp")
-@@ -156,6 +186,18 @@
+@@ -156,6 +187,18 @@
      return f"{executable} -NoLogo -NoProfile -NonInteractive -InputFormat None -OutputFormat Text -EncodedCommand {payload}"
  
  
@@ -68,7 +70,7 @@
  async def _backend_call(device: dict[str, Any], tool: str, arguments: dict[str, Any], *, return_nonzero: bool = False) -> str:
      backend_type = device.get("backend_type")
      target_tool = tool
-@@ -350,6 +392,23 @@
+@@ -350,6 +393,23 @@
      return (int(m.group(1)), result[m.end():]) if m else (None, result)
  
  
@@ -92,7 +94,7 @@
  def _backend_healthy(result: str) -> bool:
      """Treat relay sentinel failures as offline, not successful transport."""
      response = result.lstrip()
-@@ -1040,6 +1099,187 @@
+@@ -1040,6 +1100,187 @@
      return {"session_id": session_id, "result": result}
  
  
@@ -237,7 +239,7 @@
 +                )
 +                _require_remote_marker(cleanup_result, "RDCX_CLEANUP_OK")
 +                cleanup_ok = True
-+            except Exception:
++            except Exception:  # noqa: BLE001 - always attempt cleanup after a transport failure
 +                cleanup_ok = False
 +        _audit(
 +            "upload_file",
