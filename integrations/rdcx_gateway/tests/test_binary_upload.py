@@ -244,6 +244,11 @@ class DestinationPolicyTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             validate_destination({"devices": ["win"]}, "win", "cmd", r"D:\temp\file.bin")
 
+    def test_posix_root_destination_is_not_an_upload_root(self):
+        tenant = {"file_upload_roots": {"linux": ["/"]}}
+        with self.assertRaises(PermissionError):
+            validate_destination(tenant, "linux", "posix", "/tmp/fixture.bin")
+
 
 class PosixAtomicCommitTests(unittest.TestCase):
     def test_atomic_commit_and_hash_mismatch_cleanup(self):
@@ -255,6 +260,7 @@ class PosixAtomicCommitTests(unittest.TestCase):
             stage = root / stage_name
 
             prepare = build_posix_prepare_script(str(root), str(destination), stage_name)
+            self.assertIn("unsafe directory owner", prepare)
             result = run_remote_python(prepare)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("RDCX_STAGE_READY", result.stdout)
@@ -337,6 +343,7 @@ class WindowsScriptTests(unittest.TestCase):
         )
         cleanup = build_windows_cleanup_script(root, destination, stage)
         self.assertIn("ReparsePoint", prepare)
+        self.assertIn("UNTRUSTED_DIRECTORY_OWNER", prepare)
         self.assertIn("UNTRUSTED_DIRECTORY_WRITE_ACCESS", prepare)
         self.assertIn("CreateNew", prepare)
         self.assertIn("[IO.File]::Move($s,$d)", commit)
