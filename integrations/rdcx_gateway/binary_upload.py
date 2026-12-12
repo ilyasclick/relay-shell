@@ -260,6 +260,8 @@ def _validate_posix_path(path: str, roots: list[str]) -> tuple[str, str]:
         if "\x00" in root or "\\" in root or ".." in root.split("/"):
             continue
         normalized_root = posixpath.normpath(root)
+        if normalized_root == "/":
+            continue
         try:
             if posixpath.commonpath((normalized_root, destination)) == normalized_root:
                 if destination != normalized_root:
@@ -523,6 +525,7 @@ function Assert-SafeDirectory([string]$Path, [bool]$Strict) {
     $allowed = @([Security.Principal.WindowsIdentity]::GetCurrent().User.Value, 'S-1-5-18', 'S-1-5-32-544')
     foreach ($ace in $acl.Access) {
         if ($ace.AccessControlType -ne [Security.AccessControl.AccessControlType]::Allow) { continue }
+        if (($ace.PropagationFlags -band [System.Security.AccessControl.PropagationFlags]::InheritOnly) -ne 0) { continue }
         $sid = $ace.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value
         if ($Strict) {
             $mask = [System.Security.AccessControl.FileSystemRights]::Write -bor
