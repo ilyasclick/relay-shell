@@ -519,7 +519,7 @@ def _windows_safety_function() -> str:
 function V($p) {
     $i=gi -LiteralPath $p -Force -ea Stop
     if($i.Attributes -band 1024){throw 'REPARSE_POINT_REFUSED'}
-    $a=ga -LiteralPath $p
+    $a=Get-Acl -LiteralPath $p
     $ok=@([Security.Principal.WindowsIdentity]::GetCurrent().User.Value,'S-1-5-18','S-1-5-32-544')
     $m=[System.Security.AccessControl.FileSystemRights]::Write -bor [System.Security.AccessControl.FileSystemRights]::Modify -bor [System.Security.AccessControl.FileSystemRights]::FullControl
     foreach($x in $a.Access){
