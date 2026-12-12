@@ -957,7 +957,7 @@ async def upload_file(
         if stage_attempted and not committed:
             raise RuntimeError(
                 "binary upload failed; remote staging cleanup was verified; "
-                "no automatic retry was attempted"
+                "verify the destination before retry; no automatic retry was attempted"
             ) from exc
         raise
     finally:
