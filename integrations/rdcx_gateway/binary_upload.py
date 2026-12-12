@@ -521,7 +521,7 @@ function V($p,$strict) {
     if($i.Attributes -band 1024){throw 'REPARSE_POINT_REFUSED'}
     $a=Get-Acl -LiteralPath $p
     $ok=@([Security.Principal.WindowsIdentity]::GetCurrent().User.Value,'S-1-5-18','S-1-5-32-544')
-    $m=[System.Security.AccessControl.FileSystemRights]::Modify -bor [System.Security.AccessControl.FileSystemRights]::FullControl
+    $m=[System.Security.AccessControl.FileSystemRights]::Delete -bor [System.Security.AccessControl.FileSystemRights]::DeleteSubdirectoriesAndFiles
     if($strict){$m=$m -bor [System.Security.AccessControl.FileSystemRights]::Write}
     foreach($x in $a.Access){
         if($x.AccessControlType -ne 'Allow' -or ($x.PropagationFlags -band 2)){continue}
