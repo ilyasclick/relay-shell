@@ -184,9 +184,7 @@ class FileParameterTests(unittest.TestCase):
             self.assertEqual(list(Path(directory).iterdir()), [])
 
     def test_rejects_truncated_content_length(self):
-        connection = FakeConnection(
-            FakeResponse(b"short", headers={"Content-Length": "20"})
-        )
+        connection = FakeConnection(FakeResponse(b"short", headers={"Content-Length": "20"}))
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(RuntimeError):
                 download_openai_file(
