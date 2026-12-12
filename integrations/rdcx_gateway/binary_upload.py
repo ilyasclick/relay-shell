@@ -518,7 +518,7 @@ def _windows_safety_function() -> str:
     return r"""
 function V($p,$strict) {
     $i=gi -LiteralPath $p -Force -ea Stop
-    if($i.Attributes -band 1024){throw 'REPARSE_POINT_REFUSED'}
+    if($i.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'REPARSE_POINT_REFUSED'}
     $a=Get-Acl -LiteralPath $p
     $ok=@([Security.Principal.WindowsIdentity]::GetCurrent().User.Value,'S-1-5-18','S-1-5-32-544')
     $m=[System.Security.AccessControl.FileSystemRights]::Delete -bor [System.Security.AccessControl.FileSystemRights]::DeleteSubdirectoriesAndFiles
