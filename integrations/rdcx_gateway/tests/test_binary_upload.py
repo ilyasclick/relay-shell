@@ -501,7 +501,9 @@ class GatewayUploadTests(unittest.IsolatedAsyncioTestCase):
         tools = await gateway.mcp.list_tools()
         tool = next(item for item in tools if item.name == "upload_file")
         self.assertEqual(tool.meta["openai/fileParams"], ["file"])
-        file_schema = tool.input_schema["properties"]["file"]
+        file_ref = tool.input_schema["properties"]["file"]["$ref"]
+        self.assertTrue(file_ref.startswith("#/$defs/"))
+        file_schema = tool.input_schema["$defs"][file_ref.rsplit("/", 1)[1]]
         self.assertEqual(
             set(file_schema["properties"]),
             {"download_url", "file_id", "mime_type", "file_name"},
