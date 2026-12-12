@@ -286,7 +286,7 @@ def _validate_windows_path(path: str, roots: list[str]) -> tuple[str, str]:
     def normalize(value: str) -> str:
         if not re.match(r"^[A-Za-z]:\\", value) or value.startswith("\\\\"):
             raise ValueError("invalid configured Windows upload root")
-        parts = value[3:].split("\\")
+        parts = value[3:].rstrip("\\").split("\\")
         if any(part in {"", ".", ".."} for part in parts):
             raise ValueError("invalid Windows path component")
         for part in parts:
@@ -478,7 +478,7 @@ def build_posix_cleanup_script(root: str, destination: str, stage_name: str) -> 
         raise ValueError("invalid remote staging name")
     parent = posixpath.dirname(destination)
     script = (
-        "import os,sys\n"
+        "import os,stat,sys\n"
         + _open_dir_code()
         + r"""
 root, parent, stage_name = sys.argv[1:4]
