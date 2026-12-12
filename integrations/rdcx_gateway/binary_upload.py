@@ -263,9 +263,11 @@ def _validate_posix_path(path: str, roots: list[str]) -> tuple[str, str]:
         if normalized_root == "/":
             continue
         try:
-            if posixpath.commonpath((normalized_root, destination)) == normalized_root:
-                if destination != normalized_root:
-                    candidates.append(normalized_root)
+            if (
+                posixpath.commonpath((normalized_root, destination)) == normalized_root
+                and destination != normalized_root
+            ):
+                candidates.append(normalized_root)
         except ValueError:
             continue
     if not candidates:
@@ -308,9 +310,11 @@ def _validate_windows_path(path: str, roots: list[str]) -> tuple[str, str]:
             common = ntpath.commonpath((normalized_root, destination))
         except (ValueError, OSError):
             continue
-        if ntpath.normcase(common) == ntpath.normcase(normalized_root):
-            if ntpath.normcase(destination) != ntpath.normcase(normalized_root):
-                candidates.append(normalized_root)
+        if (
+            ntpath.normcase(common) == ntpath.normcase(normalized_root)
+            and ntpath.normcase(destination) != ntpath.normcase(normalized_root)
+        ):
+            candidates.append(normalized_root)
     if not candidates:
         raise PermissionError("destination is outside the tenant's configured upload roots")
     return max(candidates, key=len), destination
@@ -521,18 +525,27 @@ function V($p,$strict) {
     if($i.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'REPARSE_POINT_REFUSED'}
     $a=Get-Acl -LiteralPath $p
     $ok=@([Security.Principal.WindowsIdentity]::GetCurrent().User.Value,'S-1-5-18','S-1-5-32-544')
-    $m=[System.Security.AccessControl.FileSystemRights]::Delete -bor [System.Security.AccessControl.FileSystemRights]::DeleteSubdirectoriesAndFiles
+    $m=[System.Security.AccessControl.FileSystemRights]::Delete -bor
+        [System.Security.AccessControl.FileSystemRights]::DeleteSubdirectoriesAndFiles
     if($strict){$m=$m -bor [System.Security.AccessControl.FileSystemRights]::Write}
     foreach($x in $a.Access){
         if($x.AccessControlType -ne 'Allow' -or ($x.PropagationFlags -band 2)){continue}
         $s=$x.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value
-        if(($x.FileSystemRights -band $m) -and $s -notin $ok){throw 'UNTRUSTED_DIRECTORY_WRITE_ACCESS'}
+        if(($x.FileSystemRights -band $m) -and $s -notin $ok){
+            throw 'UNTRUSTED_DIRECTORY_WRITE_ACCESS'
+        }
     }
 }
 function P($r,$p) {
     $d=[IO.Path]::GetPathRoot($r);$c=$d;V $c $false
-    foreach($z in $r.Substring($d.Length).Trim('\').Split('\',[StringSplitOptions]::RemoveEmptyEntries)){$c=Join-Path $c $z;V $c ($c.StartsWith($r,[StringComparison]::OrdinalIgnoreCase))}
-    foreach($z in $p.Substring($r.Length).Trim('\').Split('\',[StringSplitOptions]::RemoveEmptyEntries)){$c=Join-Path $c $z;V $c $true}
+    foreach($z in $r.Substring($d.Length).Trim('\').Split('\',[StringSplitOptions]::RemoveEmptyEntries)){
+        $c=Join-Path $c $z
+        V $c ($c.StartsWith($r,[StringComparison]::OrdinalIgnoreCase))
+    }
+    foreach($z in $p.Substring($r.Length).Trim('\').Split('\',[StringSplitOptions]::RemoveEmptyEntries)){
+        $c=Join-Path $c $z
+        V $c $true
+    }
 }
 """
 
@@ -544,14 +557,17 @@ def build_windows_prepare_script(root: str, destination: str, stage_path: str) -
         + f"$dest=[IO.Path]::GetFullPath({_ps_quote(destination)}); "
         + f"$stage=[IO.Path]::GetFullPath({_ps_quote(stage_path)}); "
         + "$prefix=$root.TrimEnd('\\')+'\\'; "
-        + "if(-not $dest.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)){throw 'PATH_OUTSIDE_ROOT'}; "
+        + "if(-not $dest.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase))"
+        + "{throw 'PATH_OUTSIDE_ROOT'}; "
         + "$parent=[IO.Path]::GetDirectoryName($dest); "
-        + "if(-not $stage.StartsWith(($parent.TrimEnd('\\')+'\\'),[StringComparison]::OrdinalIgnoreCase)){throw 'STAGE_OUTSIDE_PARENT'}; "
+        + "if(-not $stage.StartsWith(($parent.TrimEnd('\\')+'\\'),"
+        + "[StringComparison]::OrdinalIgnoreCase)){throw 'STAGE_OUTSIDE_PARENT'}; "
         + "if(-not (Test-Path -LiteralPath $parent -PathType Container)){throw 'PARENT_MISSING'}; "
         + "P $root $parent; "
         + "if(Test-Path -LiteralPath $dest){throw 'DESTINATION_EXISTS'}; "
         + "if(Test-Path -LiteralPath $stage){throw 'STAGE_ALREADY_EXISTS'}; "
-        + "$f=[IO.File]::Open($stage,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None); "
+        + "$f=[IO.File]::Open($stage,[IO.FileMode]::CreateNew,"
+        + "[IO.FileAccess]::Write,[IO.FileShare]::None); "
         + "try{$f.Flush($true)}finally{$f.Dispose()}; "
         + "Write-Output 'RDCX_STAGE_READY'"
     )
@@ -577,8 +593,10 @@ def build_windows_commit_script(
         + f"$s=[IO.Path]::GetFullPath({_ps_quote(stage_path)}); "
         + "$p=$d.Substring(0,$d.LastIndexOf('\\')); "
         + "$pre=$r.TrimEnd('\\')+'\\'; "
-        + "if(-not $d.StartsWith($pre,[StringComparison]::OrdinalIgnoreCase)){throw 'PATH_OUTSIDE_ROOT'}; "
-        + "if(-not $s.StartsWith(($p.TrimEnd('\\')+'\\'),[StringComparison]::OrdinalIgnoreCase)){throw 'STAGE_OUTSIDE_PARENT'}; "
+        + "if(-not $d.StartsWith($pre,[StringComparison]::OrdinalIgnoreCase))"
+        + "{throw 'PATH_OUTSIDE_ROOT'}; "
+        + "if(-not $s.StartsWith(($p.TrimEnd('\\')+'\\'),"
+        + "[StringComparison]::OrdinalIgnoreCase)){throw 'STAGE_OUTSIDE_PARENT'}; "
         + "P $r $p; "
         + "$i=gi -LiteralPath $s -Force -ea Stop; "
         + "if($i.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'STAGE_REPARSE_POINT'}; "
@@ -606,7 +624,8 @@ def build_windows_cleanup_script(root: str, destination: str, stage_path: str) -
         + "P $root $parent; "
         + "if(Test-Path -LiteralPath $stage){"
         + "$item=Get-Item -LiteralPath $stage -Force -ErrorAction Stop; "
-        + "if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw 'STAGE_REPARSE_POINT'}; "
+        + "if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0)"
+        + "{throw 'STAGE_REPARSE_POINT'}; "
         + "[IO.File]::Delete($stage)}; "
         + "if(Test-Path -LiteralPath $stage){throw 'STAGE_CLEANUP_FAILED'}; "
         + "Write-Output 'RDCX_CLEANUP_OK'"
