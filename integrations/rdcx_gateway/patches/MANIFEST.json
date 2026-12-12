@@ -8,21 +8,21 @@
   "production_gateway": {
     "path": "/opt/rdcx-mcp/gateway.py",
     "sha256_before": "f500ea495a9c7d3c0393b859f25cc3cdd41832e11370feba126dca56a0f6ee53",
-    "patched_verification_copy_sha256": "bb87c90f67c6336f825a74313cb3a416f55a1c052cde2673d073eba6a0e3b4e4"
+    "patched_verification_copy_sha256": "de0b487a26ae8f963400f647960e22b852895745e7af0ceb507d0c7fdae9a995"
   },
   "artifacts": {
     "integrations/rdcx_gateway/binary_upload.py": {
-      "sha256": "d58593797cd85eb072e1687899954ecfc68529c56575b6e79b02d305aaeec2db",
-      "size_bytes": 24985
+      "sha256": "151bd53f797d760e3cc94cf6e3185e7a05d39d7b5e32b0d690b4d6b4219b4feb",
+      "size_bytes": 24973
     },
     "integrations/rdcx_gateway/patches/gateway-production-f500ea.patch": {
-      "sha256": "77a340f0746c9db9e90825ad3cc87404263aeb5879d519d3db9b75d3b03693e3",
-      "size_bytes": 10411,
+      "sha256": "91694ef5153b3ade2f4cc6067ca3388cdec4d3156b68c23e00f2b464503ce028",
+      "size_bytes": 10357,
       "base_sha256": "f500ea495a9c7d3c0393b859f25cc3cdd41832e11370feba126dca56a0f6ee53"
     },
     "integrations/rdcx_gateway/tests/test_binary_upload.py": {
-      "sha256": "6c2d518ab0083b7e446835537c873bfd603bf8a15553bf42b76d7803491d69eb",
-      "size_bytes": 23692,
+      "sha256": "6aa409419d227c13e25d0e9e38bfc1573b2b18d1a610cbe159049ae3b708ebba",
+      "size_bytes": 23670,
       "tests_passed": 25
     }
   },
