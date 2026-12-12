@@ -538,11 +538,17 @@ function V($p,$strict) {
 }
 function P($r,$p) {
     $d=[IO.Path]::GetPathRoot($r);$c=$d;V $c $false
-    foreach($z in $r.Substring($d.Length).Trim('\').Split('\',[StringSplitOptions]::RemoveEmptyEntries)){
+    $rp=$r.Substring($d.Length).Trim('\').Split(
+        '\',[StringSplitOptions]::RemoveEmptyEntries
+    )
+    foreach($z in $rp){
         $c=Join-Path $c $z
         V $c ($c.StartsWith($r,[StringComparison]::OrdinalIgnoreCase))
     }
-    foreach($z in $p.Substring($r.Length).Trim('\').Split('\',[StringSplitOptions]::RemoveEmptyEntries)){
+    $pp=$p.Substring($r.Length).Trim('\').Split(
+        '\',[StringSplitOptions]::RemoveEmptyEntries
+    )
+    foreach($z in $pp){
         $c=Join-Path $c $z
         V $c $true
     }
@@ -618,9 +624,11 @@ def build_windows_cleanup_script(root: str, destination: str, stage_path: str) -
         + f"$dest=[IO.Path]::GetFullPath({_ps_quote(destination)}); "
         + f"$stage=[IO.Path]::GetFullPath({_ps_quote(stage_path)}); "
         + "$prefix=$root.TrimEnd('\\')+'\\'; "
-        + "if(-not $dest.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)){throw 'PATH_OUTSIDE_ROOT'}; "
+        + "if(-not $dest.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase))"
+        + "{throw 'PATH_OUTSIDE_ROOT'}; "
         + "$parent=[IO.Path]::GetDirectoryName($dest); "
-        + "if(-not $stage.StartsWith(($parent.TrimEnd('\\')+'\\'),[StringComparison]::OrdinalIgnoreCase)){throw 'STAGE_OUTSIDE_PARENT'}; "
+        + "if(-not $stage.StartsWith(($parent.TrimEnd('\\')+'\\'),"
+        + "[StringComparison]::OrdinalIgnoreCase)){throw 'STAGE_OUTSIDE_PARENT'}; "
         + "P $root $parent; "
         + "if(Test-Path -LiteralPath $stage){"
         + "$item=Get-Item -LiteralPath $stage -Force -ErrorAction Stop; "
