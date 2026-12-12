@@ -133,26 +133,26 @@ class FileParameterTests(unittest.TestCase):
             called = True
             raise AssertionError("connection must not be opened")
 
-        with tempfile.TemporaryDirectory() as directory:
-            with self.assertRaises(PermissionError):
-                download_openai_file(
-                    self.file_param,
-                    directory,
-                    resolver=lambda _host: ["127.0.0.1"],
-                    connection_factory=connection_factory,
-                )
+        with tempfile.TemporaryDirectory() as directory, self.assertRaises(PermissionError):
+            download_openai_file(
+                self.file_param,
+                directory,
+                resolver=lambda _host: ["127.0.0.1"],
+                connection_factory=connection_factory,
+            )
         self.assertFalse(called)
 
     def test_rejects_redirect_without_following_it(self):
-        connection = FakeConnection(FakeResponse(b"", status=302, headers={"Location": "http://127.0.0.1"}))
-        with tempfile.TemporaryDirectory() as directory:
-            with self.assertRaises(PermissionError):
-                download_openai_file(
-                    self.file_param,
-                    directory,
-                    resolver=lambda _host: ["93.184.216.34"],
-                    connection_factory=lambda *_args, **_kwargs: connection,
-                )
+        connection = FakeConnection(
+            FakeResponse(b"", status=302, headers={"Location": "http://127.0.0.1"})
+        )
+        with tempfile.TemporaryDirectory() as directory, self.assertRaises(PermissionError):
+            download_openai_file(
+                self.file_param,
+                directory,
+                resolver=lambda _host: ["93.184.216.34"],
+                connection_factory=lambda *_args, **_kwargs: connection,
+            )
             self.assertEqual(list(Path(directory).iterdir()), [])
 
     def test_rejects_content_length_above_limit(self):
@@ -444,7 +444,10 @@ class GatewayUploadTests(unittest.IsolatedAsyncioTestCase):
                 )
             self.assertEqual(result["status"], "COMPLETED")
             self.assertEqual(result["sha256"], digest)
-            self.assertEqual([item[0] for item in calls], ["shell_exec", "ssh_upload", "shell_exec"])
+            self.assertEqual(
+                [item[0] for item in calls],
+                ["shell_exec", "ssh_upload", "shell_exec"],
+            )
             self.assertFalse(local.exists())
 
     async def test_sha_mismatch_runs_verified_cleanup_and_does_not_retry(self):
@@ -479,11 +482,11 @@ class GatewayUploadTests(unittest.IsolatedAsyncioTestCase):
                 patch.object(gateway, "SPOOL_DIR", Path(directory)),
                 patch.object(gateway, "download_openai_file", side_effect=fake_download),
                 patch.object(gateway, "_backend_call", new=fake_backend),
+                self.assertRaisesRegex(RuntimeError, "cleanup was verified"),
             ):
-                with self.assertRaisesRegex(RuntimeError, "cleanup was verified"):
-                    await gateway.upload_file(
-                        "test-linux", "/tmp/rdcx-upload-test/fixture.bin", self._file()
-                    )
+                await gateway.upload_file(
+                    "test-linux", "/tmp/rdcx-upload-test/fixture.bin", self._file()
+                )
             self.assertEqual(calls, ["shell_exec", "ssh_upload", "shell_exec", "shell_exec"])
             self.assertFalse(local.exists())
 
@@ -519,11 +522,11 @@ class GatewayUploadTests(unittest.IsolatedAsyncioTestCase):
                 patch.object(gateway, "SPOOL_DIR", Path(directory)),
                 patch.object(gateway, "download_openai_file", side_effect=fake_download),
                 patch.object(gateway, "_backend_call", new=fake_backend),
+                self.assertRaisesRegex(RuntimeError, "cleanup is unconfirmed"),
             ):
-                with self.assertRaisesRegex(RuntimeError, "cleanup is unconfirmed"):
-                    await gateway.upload_file(
-                        "test-linux", "/tmp/rdcx-upload-test/fixture.bin", self._file()
-                    )
+                await gateway.upload_file(
+                    "test-linux", "/tmp/rdcx-upload-test/fixture.bin", self._file()
+                )
             self.assertEqual(calls, ["shell_exec", "ssh_upload", "shell_exec", "shell_exec"])
             self.assertFalse(local.exists())
 
