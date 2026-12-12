@@ -498,7 +498,7 @@ class GatewayUploadTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(local.exists())
 
     async def test_mcp_descriptor_declares_openai_file_params(self):
-        tools = gateway.mcp.list_tools()
+        tools = await gateway.mcp.list_tools()
         tool = next(item for item in tools if item.name == "upload_file")
         self.assertEqual(tool.meta["openai/fileParams"], ["file"])
         file_schema = tool.inputSchema["properties"]["file"]
