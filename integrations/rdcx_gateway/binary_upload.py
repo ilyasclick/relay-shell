@@ -99,6 +99,22 @@ def validate_file_parameter(file_param: dict) -> tuple[str, str, str]:
     return file_id, url, file_name
 
 
+def validate_public_addresses(addresses: list[str]) -> list[str]:
+    checked = list(dict.fromkeys(addresses))
+    if not checked:
+        raise RuntimeError("ChatGPT file host has no address")
+    for address in checked:
+        try:
+            parsed = ipaddress.ip_address(address.split("%", 1)[0])
+        except ValueError as exc:
+            raise RuntimeError("ChatGPT file host returned an invalid address") from exc
+        if parsed.version == 6 and parsed.ipv4_mapped is not None:
+            parsed = parsed.ipv4_mapped
+        if not parsed.is_global:
+            raise PermissionError("ChatGPT file host resolved to a non-public address")
+    return checked
+
+
 def resolve_public_addresses(hostname: str) -> list[str]:
     try:
         records = socket.getaddrinfo(
@@ -108,21 +124,7 @@ def resolve_public_addresses(hostname: str) -> list[str]:
         )
     except OSError as exc:
         raise RuntimeError("ChatGPT file host DNS resolution failed") from exc
-
-    addresses = list(dict.fromkeys(record[4][0] for record in records))
-    if not addresses:
-        raise RuntimeError("ChatGPT file host has no address")
-
-    for address in addresses:
-        try:
-            parsed = ipaddress.ip_address(address.split("%", 1)[0])
-        except ValueError as exc:
-            raise RuntimeError("ChatGPT file host returned an invalid address") from exc
-        if parsed.version == 6 and parsed.ipv4_mapped is not None:
-            parsed = parsed.ipv4_mapped
-        if not parsed.is_global:
-            raise PermissionError("ChatGPT file host resolved to a non-public address")
-    return addresses
+    return validate_public_addresses([record[4][0] for record in records])
 
 
 def _create_spool_file(spool_dir: str) -> tuple[int, Path]:
@@ -162,9 +164,7 @@ def download_openai_file(
 
     parsed = urlsplit(url)
     hostname = parsed.hostname
-    addresses = resolver(hostname)
-    if not addresses:
-        raise RuntimeError("ChatGPT file host has no public address")
+    addresses = validate_public_addresses(resolver(hostname))
 
     connection = connection_factory(hostname, addresses[0], timeout=20)
     local_path: Path | None = None
