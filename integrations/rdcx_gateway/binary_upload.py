@@ -572,30 +572,25 @@ def build_windows_commit_script(
     script = (
         "$ErrorActionPreference='Stop'; "
         + _windows_safety_function()
-        + f"$root=[IO.Path]::GetFullPath({_ps_quote(root)}); "
-        + f"$dest=[IO.Path]::GetFullPath({_ps_quote(destination)}); "
-        + f"$stage=[IO.Path]::GetFullPath({_ps_quote(stage_path)}); "
-        + "$prefix=$root.TrimEnd('\\')+'\\'; "
-        + "if(-not $dest.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)){throw 'PATH_OUTSIDE_ROOT'}; "
-        + "$parent=[IO.Path]::GetDirectoryName($dest); "
-        + "if(-not $stage.StartsWith(($parent.TrimEnd('\\')+'\\'),[StringComparison]::OrdinalIgnoreCase)){throw 'STAGE_OUTSIDE_PARENT'}; "
-        + "P $root $parent; "
-        + "$stageItem=Get-Item -LiteralPath $stage -Force -ErrorAction Stop; "
-        + "if(($stageItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw 'STAGE_REPARSE_POINT'}; "
-        + f"if($stageItem.Length -ne {expected_size}){{throw 'SIZE_MISMATCH'}}; "
-        + "$sha=(Get-FileHash -LiteralPath $stage -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant(); "
-        + f"if($sha -ne '{expected_sha256}'){{throw 'SHA256_MISMATCH'}}; "
-        + "if(Test-Path -LiteralPath $dest){throw 'DESTINATION_EXISTS'}; "
-        + "[IO.File]::Move($stage,$dest); "
-        + "$final=Get-Item -LiteralPath $dest -Force -ErrorAction Stop; "
-        + "if(($final.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw 'FINAL_REPARSE_POINT'}; "
-        + f"if($final.Length -ne {expected_size}){{throw 'FINAL_SIZE_MISMATCH'}}; "
-        + "$finalSha=(Get-FileHash -LiteralPath $dest -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant(); "
-        + f"if($finalSha -ne '{expected_sha256}'){{throw 'FINAL_SHA256_MISMATCH'}}; "
+        + f"$r=[IO.Path]::GetFullPath({_ps_quote(root)}); "
+        + f"$d=[IO.Path]::GetFullPath({_ps_quote(destination)}); "
+        + f"$s=[IO.Path]::GetFullPath({_ps_quote(stage_path)}); "
+        + "$p=$d.Substring(0,$d.LastIndexOf('\\')); "
+        + "$pre=$r.TrimEnd('\\')+'\\'; "
+        + "if(-not $d.StartsWith($pre,[StringComparison]::OrdinalIgnoreCase)){throw 'PATH_OUTSIDE_ROOT'}; "
+        + "if(-not $s.StartsWith(($p.TrimEnd('\\')+'\\'),[StringComparison]::OrdinalIgnoreCase)){throw 'STAGE_OUTSIDE_PARENT'}; "
+        + "P $r $p; "
+        + "$i=gi -LiteralPath $s -Force -ea Stop; "
+        + "if($i.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'STAGE_REPARSE_POINT'}; "
+        + f"if($i.Length -ne {expected_size}){{throw 'SIZE_MISMATCH'}}; "
+        + "$h=(Get-FileHash -LiteralPath $s -Algorithm SHA256).Hash.ToLowerInvariant(); "
+        + f"if($h -ne '{expected_sha256}'){{throw 'SHA256_MISMATCH'}}; "
+        + "if(Test-Path -LiteralPath $d){throw 'DESTINATION_EXISTS'}; "
+        + "[IO.File]::Move($s,$d); "
+        + "if(-not (Test-Path -LiteralPath $d -PathType Leaf)){throw 'COMMIT_VERIFY_FAILED'}; "
         + f"Write-Output 'RDCX_COMMIT_OK:{expected_size}:{expected_sha256}'"
     )
     return script
-
 
 def build_windows_cleanup_script(root: str, destination: str, stage_path: str) -> str:
     script = (
