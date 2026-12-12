@@ -276,6 +276,7 @@ def _validate_windows_path(path: str, roots: list[str]) -> tuple[str, str]:
         not isinstance(path, str)
         or "\x00" in path
         or "/" in path
+        or path.endswith("\\")
         or any(char in path for char in '*?"<>|')
         or not re.match(r"^[A-Za-z]:\\", path)
         or path.startswith("\\\\")
@@ -487,7 +488,7 @@ parent_fd = _open_dir(parent)
 try:
     try:
         info = os.stat(stage_name, dir_fd=parent_fd, follow_symlinks=False)
-        if not os.path.isfile("/proc/self/fd/" + str(parent_fd) + "/" + stage_name):
+        if not stat.S_ISREG(info.st_mode):
             raise SystemExit("STAGING_NOT_REGULAR")
         os.unlink(stage_name, dir_fd=parent_fd)
         os.fsync(parent_fd)
@@ -521,9 +522,9 @@ function Assert-SafeDirectory([string]$Path) {
         if ($ace.AccessControlType -ne [Security.AccessControl.AccessControlType]::Allow) { continue }
         $sid = $ace.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value
         $write = $ace.FileSystemRights -band (
-            [IO.FileSystemRights]::Write -bor
-            [IO.FileSystemRights]::Modify -bor
-            [IO.FileSystemRights]::FullControl
+            [System.Security.AccessControl.FileSystemRights]::Write -bor
+            [System.Security.AccessControl.FileSystemRights]::Modify -bor
+            [System.Security.AccessControl.FileSystemRights]::FullControl
         )
         if ($write -ne 0 -and $sid -notin $allowed) {
             throw 'UNTRUSTED_DIRECTORY_WRITE_ACCESS'
