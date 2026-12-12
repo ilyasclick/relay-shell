@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import hashlib
-import os
 import shlex
 import subprocess
 import tempfile
@@ -398,7 +397,8 @@ class GatewayUploadTests(unittest.IsolatedAsyncioTestCase):
                     return "[exit 0]\nRDCX_STAGE_READY"
                 if tool == "ssh_upload":
                     self.assertEqual(Path(arguments["local_path"]).read_bytes(), payload)
-                    self.assertEqual(arguments["remote_path"], "/tmp/rdcx-upload-test/.rdcx-upload-" + calls[0][1]["command"].split()[-1] if False else arguments["remote_path"])
+                    self.assertTrue(arguments["remote_path"].startswith("/tmp/rdcx-upload-test/"))
+                    self.assertIn(".rdcx-upload-", arguments["remote_path"])
                     return "[exit 0]\ntransfer completed"
                 if tool == "shell_exec":
                     return f"[exit 0]\nRDCX_COMMIT_OK:{len(payload)}:{digest}"
