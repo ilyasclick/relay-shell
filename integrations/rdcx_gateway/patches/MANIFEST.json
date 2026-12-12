@@ -40,7 +40,24 @@
   },
   "library_e2e": {
     "status": "BLOCKED",
-    "reason": "Current Maestro voice_library_download returned BLOCKED_FILE_REFERENCE; production RDCX upload_file and OpenAI fileParams handoff are not deployed or connector-refreshed."
+    "reason": "Maestro voice_library_download returned BLOCKED_FILE_REFERENCE for two exact files after native materialization and native_export_verified=true; production RDCX upload_file and OpenAI fileParams handoff are not deployed or connector-refreshed."
+  },
+  "ci": {
+    "python_3_12": "PASS",
+    "python_3_14": "PASS",
+    "ruff": "PASS",
+    "mypy_strict": "PASS",
+    "pytest_coverage": "PASS",
+    "seccomp_notify_e2e_py314": "PASS",
+    "gitleaks": "PASS",
+    "codeql": "PASS",
+    "dependency_review": "PASS",
+    "rdcx_gateway_security_regression": "PASS",
+    "docs": "PASS",
+    "package_install_rehearsal_ubuntu_24_04": "PASS",
+    "package_install_rehearsal_ubuntu_26_04": "PASS",
+    "pip_audit": "BLOCKED_BASELINE_31_FINDINGS",
+    "cross_version_recovery": "BLOCKED_BASELINE_5_FINDINGS"
   },
   "safety": {
     "tenant_scoped_destination_roots": true,
