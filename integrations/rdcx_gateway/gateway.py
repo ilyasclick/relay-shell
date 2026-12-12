@@ -830,7 +830,7 @@ async def upload_file(
         raise NotImplementedError("binary upload is not supported by this device shell")
 
     root, destination = validate_destination(tenant, device_id, shell_kind, path)
-    file_param = file.dict(exclude_none=True)
+    file_param = file.model_dump(exclude_none=True)
     transfer_id = secrets.token_hex(16)
     stage_name = f".rdcx-upload-{transfer_id}.part"
     if is_windows:
