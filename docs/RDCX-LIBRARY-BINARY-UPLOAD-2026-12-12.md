@@ -100,6 +100,7 @@ Authorized test device: `win10-ilyas` (Windows 10 Pro 19045). Test root was crea
 - Candidate `upload_file` path executed remote preflight, staging, SHA verification, and atomic Windows move.
 - Remote size and SHA-256 readback matched exactly.
 - Remote staging file was absent after commit.
+- Live negative SHA test: after SFTP upload, the first byte of the staged file was deliberately changed without changing its size. The remote commit rejected the SHA-256 mismatch, staging cleanup was verified, and the destination did not exist.
 - Test file and test directory were deleted; subsequent `Test-Path` checks confirmed both absent.
 
 This validates the real Gateway SFTP → Windows host leg and remote commit logic. The ChatGPT-signed URL fetch was exercised with mocked HTTP responses in automated tests, not a live ChatGPT file parameter.
