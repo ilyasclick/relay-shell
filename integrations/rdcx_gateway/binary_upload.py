@@ -531,16 +531,12 @@ function V($p,$strict) {
     $i=gi -LiteralPath $p -Force -ea Stop
     if($i.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'REPARSE_POINT_REFUSED'}
     $a=Get-Acl -LiteralPath $p
-    $ti=[Security.Principal.NTAccount]::new(
-        'NT SERVICE\TrustedInstaller'
-    ).Translate([Security.Principal.SecurityIdentifier]).Value
     $ok=@(
         [Security.Principal.WindowsIdentity]::GetCurrent().User.Value,
-        'S-1-5-18','S-1-5-32-544',$ti
+        'S-1-5-18','S-1-5-32-544',
+        'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464'
     )
-    $owner=[Security.Principal.NTAccount]::new($a.Owner).Translate(
-        [Security.Principal.SecurityIdentifier]
-    ).Value
+    $owner=$a.GetOwner([Security.Principal.SecurityIdentifier]).Value
     if($owner -notin $ok){throw 'UNTRUSTED_DIRECTORY_OWNER'}
     $m=[System.Security.AccessControl.FileSystemRights]::Delete -bor
         [System.Security.AccessControl.FileSystemRights]::DeleteSubdirectoriesAndFiles
