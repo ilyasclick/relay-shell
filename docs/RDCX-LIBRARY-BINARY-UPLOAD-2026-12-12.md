@@ -31,7 +31,7 @@ Production overlay artifacts:
 |---|---|---:|
 | `gateway.production.patch` | `77a340f0746c9db9e90825ad3cc87404263aeb5879d519d3db9b75d3b03693e3` | 10,411 bytes |
 | `gateway.production.patched.py` (verification copy only) | `bb87c90f67c6336f825a74313cb3a416f55a1c052cde2673d073eba6a0e3b4e4` | 70,265 bytes |
-| `binary_upload.py` | `12f2f94bba92d8985cc348352749482745dfabad3a711e05e30158cc32e51bc2` | 24,062 bytes |
+| `binary_upload.py` | `d58593797cd85eb072e1687899954ecfc68529c56575b6e79b02d305aaeec2db` | 24,985 bytes |
 
 The patch applies cleanly with `patch --dry-run -p1` against the captured production source. The helper is a separate file; production import fallback supports the flat deployment layout (`/opt/rdcx-mcp/binary_upload.py`) as well as the repository package layout.
 
@@ -66,15 +66,15 @@ The patch applies cleanly with `patch --dry-run -p1` against the captured produc
 
 ### Automated tests
 
-`test_binary_upload.py`: **24/24 PASS** against an isolated copy of the exact current production Gateway source with the production overlay applied. Executed under the actual `rdcx-gateway` service UID, without starting or changing the service.
+`test_binary_upload.py`: **25/25 PASS** against an isolated copy of the exact current production Gateway source with the production overlay applied. Executed under the actual `rdcx-gateway` service UID, without starting or changing the service.
 
 Coverage includes:
 - `openai/fileParams` metadata and Pydantic input schema;
 - exact host/scheme/port checks, invalid file IDs/names, redirect rejection;
 - private-address DNS rejection before connect;
 - bounded download with and without `Content-Length`, truncated-length rejection;
-- Windows and POSIX destination allowlists, traversal, UNC, ADS, reserved names;
-- POSIX no-follow directory traversal, symlink-parent refusal, no-overwrite commit;
+- Windows and POSIX destination allowlists, traversal, UNC, ADS, reserved names, trusted directory-owner checks;
+- POSIX no-follow directory traversal, owner/mode checks, symlink-parent refusal, no-overwrite commit;
 - SHA mismatch refusal and verified remote cleanup;
 - cleanup failure reporting;
 - foreign-tenant denial before download or backend invocation;
