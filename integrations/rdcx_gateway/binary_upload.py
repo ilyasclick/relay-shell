@@ -339,6 +339,9 @@ def _open_dir(path):
         for part in path.split("/")[1:]:
             if part in ("", ".", ".."):
                 raise RuntimeError("invalid directory component")
+            parent_info = os.fstat(fd)
+            if parent_info.st_mode & 0o022 and not parent_info.st_mode & stat.S_ISVTX:
+                raise RuntimeError("unsafe writable ancestor directory")
             next_fd = os.open(
                 part,
                 os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
@@ -511,7 +514,7 @@ def _ps_quote(value: str) -> str:
 
 def _windows_safety_function() -> str:
     return r"""
-function Assert-SafeDirectory([string]$Path) {
+function Assert-SafeDirectory([string]$Path, [bool]$Strict) {
     $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
     if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
         throw 'REPARSE_POINT_REFUSED'
@@ -521,12 +524,17 @@ function Assert-SafeDirectory([string]$Path) {
     foreach ($ace in $acl.Access) {
         if ($ace.AccessControlType -ne [Security.AccessControl.AccessControlType]::Allow) { continue }
         $sid = $ace.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value
-        $write = $ace.FileSystemRights -band (
-            [System.Security.AccessControl.FileSystemRights]::Write -bor
-            [System.Security.AccessControl.FileSystemRights]::Modify -bor
-            [System.Security.AccessControl.FileSystemRights]::FullControl
-        )
-        if ($write -ne 0 -and $sid -notin $allowed) {
+        if ($Strict) {
+            $mask = [System.Security.AccessControl.FileSystemRights]::Write -bor
+                [System.Security.AccessControl.FileSystemRights]::Modify -bor
+                [System.Security.AccessControl.FileSystemRights]::FullControl
+        } else {
+            $mask = [System.Security.AccessControl.FileSystemRights]::Delete -bor
+                [System.Security.AccessControl.FileSystemRights]::DeleteSubdirectoriesAndFiles -bor
+                [System.Security.AccessControl.FileSystemRights]::FullControl
+        }
+        $rights = $ace.FileSystemRights -band $mask
+        if ($rights -ne 0 -and $sid -notin $allowed) {
             throw 'UNTRUSTED_DIRECTORY_WRITE_ACCESS'
         }
     }
@@ -540,11 +548,14 @@ function Assert-SafePath([string]$Root, [string]$Parent) {
         $current = Join-Path $current $part
         $paths.Add($current)
     }
+    $rootIndex = $paths.Count - 1
     foreach ($part in $Parent.Substring($Root.Length).Trim('\').Split('\', [StringSplitOptions]::RemoveEmptyEntries)) {
         $current = Join-Path $current $part
         $paths.Add($current)
     }
-    foreach ($entry in $paths) { Assert-SafeDirectory $entry }
+    for ($i = 0; $i -lt $paths.Count; $i++) {
+        Assert-SafeDirectory $paths[$i] ($i -ge $rootIndex)
+    }
 }
 """
 
