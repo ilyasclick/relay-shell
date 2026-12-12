@@ -516,12 +516,13 @@ def _ps_quote(value: str) -> str:
 
 def _windows_safety_function() -> str:
     return r"""
-function V($p) {
+function V($p,$strict) {
     $i=gi -LiteralPath $p -Force -ea Stop
     if($i.Attributes -band 1024){throw 'REPARSE_POINT_REFUSED'}
     $a=Get-Acl -LiteralPath $p
     $ok=@([Security.Principal.WindowsIdentity]::GetCurrent().User.Value,'S-1-5-18','S-1-5-32-544')
-    $m=[System.Security.AccessControl.FileSystemRights]::Write -bor [System.Security.AccessControl.FileSystemRights]::Modify -bor [System.Security.AccessControl.FileSystemRights]::FullControl
+    $m=[System.Security.AccessControl.FileSystemRights]::Modify -bor [System.Security.AccessControl.FileSystemRights]::FullControl
+    if($strict){$m=$m -bor [System.Security.AccessControl.FileSystemRights]::Write}
     foreach($x in $a.Access){
         if($x.AccessControlType -ne 'Allow' -or ($x.PropagationFlags -band 2)){continue}
         $s=$x.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value
@@ -529,9 +530,9 @@ function V($p) {
     }
 }
 function P($r,$p) {
-    $d=[IO.Path]::GetPathRoot($r);$c=$d;V $c
-    foreach($z in $r.Substring($d.Length).Trim('\').Split('\',[StringSplitOptions]::RemoveEmptyEntries)){$c=Join-Path $c $z;V $c}
-    foreach($z in $p.Substring($r.Length).Trim('\').Split('\',[StringSplitOptions]::RemoveEmptyEntries)){$c=Join-Path $c $z;V $c}
+    $d=[IO.Path]::GetPathRoot($r);$c=$d;V $c $false
+    foreach($z in $r.Substring($d.Length).Trim('\').Split('\',[StringSplitOptions]::RemoveEmptyEntries)){$c=Join-Path $c $z;V $c ($c.StartsWith($r,[StringComparison]::OrdinalIgnoreCase))}
+    foreach($z in $p.Substring($r.Length).Trim('\').Split('\',[StringSplitOptions]::RemoveEmptyEntries)){$c=Join-Path $c $z;V $c $true}
 }
 """
 
