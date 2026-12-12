@@ -4,6 +4,7 @@ import asyncio
 import base64
 import json
 import os
+import posixpath
 import re
 import secrets
 import shlex
