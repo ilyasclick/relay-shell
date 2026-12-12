@@ -310,10 +310,9 @@ def _validate_windows_path(path: str, roots: list[str]) -> tuple[str, str]:
             common = ntpath.commonpath((normalized_root, destination))
         except (ValueError, OSError):
             continue
-        if (
-            ntpath.normcase(common) == ntpath.normcase(normalized_root)
-            and ntpath.normcase(destination) != ntpath.normcase(normalized_root)
-        ):
+        if ntpath.normcase(common) == ntpath.normcase(normalized_root) and ntpath.normcase(
+            destination
+        ) != ntpath.normcase(normalized_root):
             candidates.append(normalized_root)
     if not candidates:
         raise PermissionError("destination is outside the tenant's configured upload roots")
@@ -568,6 +567,7 @@ function P($r,$p) {
 }
 """
 
+
 def build_windows_prepare_script(root: str, destination: str, stage_path: str) -> str:
     script = (
         "$ErrorActionPreference='Stop'; "
@@ -628,6 +628,7 @@ def build_windows_commit_script(
         + f"Write-Output 'RDCX_COMMIT_OK:{expected_size}:{expected_sha256}'"
     )
     return script
+
 
 def build_windows_cleanup_script(root: str, destination: str, stage_path: str) -> str:
     script = (
