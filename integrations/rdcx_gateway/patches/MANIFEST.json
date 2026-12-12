@@ -34,6 +34,8 @@
     "remote_sha256": "PASS",
     "atomic_commit": "PASS",
     "remote_stage_cleanup": "PASS",
+    "live_sha256_mismatch_rejection": "PASS",
+    "mismatch_destination_absent": true,
     "test_file_and_directory_cleanup": "VERIFIED_ABSENT"
   },
   "library_e2e": {
