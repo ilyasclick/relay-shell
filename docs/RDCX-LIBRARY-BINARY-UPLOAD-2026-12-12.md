@@ -29,9 +29,9 @@ Production overlay artifacts:
 
 | Artifact | SHA-256 | Size |
 |---|---|---:|
-| `gateway.production.patch` | `77a340f0746c9db9e90825ad3cc87404263aeb5879d519d3db9b75d3b03693e3` | 10,411 bytes |
-| `gateway.production.patched.py` (verification copy only) | `bb87c90f67c6336f825a74313cb3a416f55a1c052cde2673d073eba6a0e3b4e4` | 70,265 bytes |
-| `binary_upload.py` | `d58593797cd85eb072e1687899954ecfc68529c56575b6e79b02d305aaeec2db` | 24,985 bytes |
+| `gateway.production.patch` | `91694ef5153b3ade2f4cc6067ca3388cdec4d3156b68c23e00f2b464503ce028` | 10,357 bytes |
+| `gateway.production.patched.py` (verification copy only) | `de0b487a26ae8f963400f647960e22b852895745e7af0ceb507d0c7fdae9a995` | 70,214 bytes |
+| `binary_upload.py` | `151bd53f797d760e3cc94cf6e3185e7a05d39d7b5e32b0d690b4d6b4219b4feb` | 24,973 bytes |
 
 The patch applies cleanly with `patch --dry-run -p1` against the captured production source. The helper is a separate file; production import fallback supports the flat deployment layout (`/opt/rdcx-mcp/binary_upload.py`) as well as the repository package layout.
 
