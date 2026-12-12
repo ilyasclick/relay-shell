@@ -9,9 +9,22 @@ import secrets
 import shlex
 import time
 from pathlib import Path
+from pydantic import BaseModel
 from typing import Any
 
 from integrations.rdcx_gateway.binary_files import parse_read_response, validate_range
+from integrations.rdcx_gateway.binary_upload import (
+    MAX_UPLOAD_BYTES,
+    build_posix_cleanup_script,
+    build_posix_commit_script,
+    build_posix_prepare_script,
+    build_windows_cleanup_script,
+    build_windows_commit_script,
+    build_windows_prepare_script,
+    build_windows_remote_path,
+    download_openai_file,
+    validate_destination,
+)
 from mcp import Client
 from mcp.server import MCPServer
 from mcp.server.auth.middleware.auth_context import get_access_token
@@ -120,6 +133,18 @@ def _powershell_encoded(command: str, executable: str = "powershell.exe") -> str
         f"{executable} -NoLogo -NoProfile -NonInteractive "
         f"-InputFormat None -OutputFormat Text -EncodedCommand {payload}"
     )
+
+
+class OpenAIFileParam(BaseModel):
+    """ChatGPT-hosted file object injected by openai/fileParams."""
+
+    download_url: str
+    file_id: str
+    mime_type: str | None = None
+    file_name: str | None = None
+
+    class Config:
+        extra = "forbid"
 
 
 async def _backend_call(device: dict[str, Any], tool: str, arguments: dict[str, Any]) -> str:
@@ -369,6 +394,23 @@ async def _backend_call(device: dict[str, Any], tool: str, arguments: dict[str, 
 def _parse_exec(result: str) -> tuple[int | None, str]:
     m = re.match(r"^\[exit (-?\d+)\]\n?", result)
     return (int(m.group(1)), result[m.end() :]) if m else (None, result)
+
+
+def _require_remote_marker(result: str, marker: str) -> str:
+    code, output = _parse_exec(result)
+    if (
+        code not in (None, 0)
+        or result.startswith(("[ERROR", "[DENIED", "[TIMEOUT"))
+        or marker not in [line.strip() for line in output.splitlines()]
+    ):
+        raise RuntimeError("remote file-transfer acknowledgement was not verified")
+    return output
+
+
+def _require_upload_transport_success(result: str) -> None:
+    code, _output = _parse_exec(result)
+    if code not in (None, 0) or result.startswith(("[ERROR", "[DENIED", "[TIMEOUT")):
+        raise RuntimeError("RDCX SFTP upload failed")
 
 
 def _backend_healthy(result: str) -> bool:
@@ -754,6 +796,187 @@ async def read_file_bytes(
     except Exception:
         _audit("read_file_bytes", tenant_id, client_id, device_id, "error")
         raise
+
+
+@mcp.tool(
+    annotations=ToolAnnotations(
+        read_only_hint=False,
+        destructive_hint=True,
+        idempotent_hint=False,
+        open_world_hint=False,
+    ),
+    meta={"openai/fileParams": ["file"]},
+)
+async def upload_file(
+    device_id: str,
+    path: str,
+    file: OpenAIFileParam,
+) -> dict[str, Any]:
+    """Upload one ChatGPT Library file to a granted RDCX host.
+
+    The file is fetched only from the exact ChatGPT file host, staged with mode
+    0600, transferred through the existing SSH/SFTP backend, remotely hashed,
+    and atomically committed without overwriting an existing destination.
+    """
+    client_id, tenant_id, tenant = await _principal()
+    reg = _registry()
+    dev = _device_for(reg, tenant, device_id, "files")
+    if dev.get("backend_type") != "relay-ssh":
+        raise NotImplementedError("binary upload requires an authorized relay-ssh device")
+    shell_kind = dev.get("shell_kind")
+    is_windows = shell_kind in {"cmd", "powershell"}
+    if not is_windows and shell_kind != "posix":
+        raise NotImplementedError("binary upload is not supported by this device shell")
+
+    root, destination = validate_destination(tenant, device_id, shell_kind, path)
+    file_param = file.dict(exclude_none=True)
+    transfer_id = secrets.token_hex(16)
+    stage_name = f".rdcx-upload-{transfer_id}.part"
+    if is_windows:
+        parent = destination.rsplit("\\", 1)[0]
+        stage_path = parent + "\\" + stage_name
+        remote_stage_path = build_windows_remote_path(stage_path)
+    else:
+        parent = posixpath.dirname(destination)
+        stage_path = posixpath.join(parent, stage_name)
+        remote_stage_path = stage_path
+
+    downloaded: dict[str, Any] | None = None
+    stage_attempted = False
+    committed = False
+    try:
+        downloaded = await asyncio.to_thread(
+            download_openai_file,
+            file_param,
+            str(SPOOL_DIR),
+            MAX_UPLOAD_BYTES,
+        )
+        if is_windows:
+            prepare_script = build_windows_prepare_script(root, destination, stage_path)
+            commit_script = build_windows_commit_script(
+                root,
+                destination,
+                stage_path,
+                downloaded["size_bytes"],
+                downloaded["sha256"],
+            )
+            cleanup_script = build_windows_cleanup_script(root, destination, stage_path)
+            powershell = dev.get("powershell_path", "powershell.exe")
+            prepare_command = (
+                _powershell_encoded(prepare_script, powershell)
+                if shell_kind == "cmd"
+                else prepare_script
+            )
+            commit_command = (
+                _powershell_encoded(commit_script, powershell)
+                if shell_kind == "cmd"
+                else commit_script
+            )
+            cleanup_command = (
+                _powershell_encoded(cleanup_script, powershell)
+                if shell_kind == "cmd"
+                else cleanup_script
+            )
+        else:
+            prepare_command = build_posix_prepare_script(root, destination, stage_name)
+            commit_command = build_posix_commit_script(
+                root,
+                destination,
+                stage_name,
+                downloaded["size_bytes"],
+                downloaded["sha256"],
+            )
+            cleanup_command = build_posix_cleanup_script(root, destination, stage_name)
+
+        stage_attempted = True
+        prepare_result = await _backend_call(
+            dev,
+            "shell_exec",
+            {"command": prepare_command, "timeout": 30},
+        )
+        _require_remote_marker(prepare_result, "RDCX_STAGE_READY")
+
+        transfer_result = await _backend_call(
+            dev,
+            "ssh_upload",
+            {
+                "local_path": downloaded["local_path"],
+                "remote_path": remote_stage_path,
+                "timeout": 180,
+            },
+        )
+        _require_upload_transport_success(transfer_result)
+
+        commit_result = await _backend_call(
+            dev,
+            "shell_exec",
+            {"command": commit_command, "timeout": 120},
+        )
+        commit_marker = (
+            f"RDCX_COMMIT_OK:{downloaded['size_bytes']}:{downloaded['sha256']}"
+        )
+        _require_remote_marker(commit_result, commit_marker)
+        committed = True
+        _audit("upload_file", tenant_id, client_id, device_id, "ok", 0)
+        return {
+            "status": "COMPLETED",
+            "transfer_id": transfer_id,
+            "device_id": device_id,
+            "path": destination,
+            "file_name": downloaded["file_name"],
+            "size_bytes": downloaded["size_bytes"],
+            "sha256": downloaded["sha256"],
+            "overwrite": False,
+        }
+    except Exception as exc:
+        cleanup_ok = not stage_attempted or committed
+        if stage_attempted and not committed:
+            try:
+                cleanup_result = await _backend_call(
+                    dev,
+                    "shell_exec",
+                    {"command": cleanup_command, "timeout": 30},
+                )
+                _require_remote_marker(cleanup_result, "RDCX_CLEANUP_OK")
+                cleanup_ok = True
+            except Exception:
+                cleanup_ok = False
+        _audit(
+            "upload_file",
+            tenant_id,
+            client_id,
+            device_id,
+            "error" if cleanup_ok else "cleanup_failed",
+        )
+        if not cleanup_ok:
+            raise RuntimeError(
+                "binary upload failed and remote staging cleanup is unconfirmed; "
+                f"do not retry; inspect staging path {stage_path}"
+            ) from exc
+        if stage_attempted and not committed:
+            raise RuntimeError(
+                "binary upload failed; remote staging cleanup was verified; "
+                "no automatic retry was attempted"
+            ) from exc
+        raise
+    finally:
+        if downloaded is not None:
+            try:
+                Path(downloaded["local_path"]).unlink(missing_ok=True)
+            except OSError as cleanup_exc:
+                _audit(
+                    "upload_file",
+                    tenant_id,
+                    client_id,
+                    device_id,
+                    "local_cleanup_failed",
+                )
+                if committed:
+                    raise RuntimeError(
+                        "remote file was committed, but local staging cleanup failed; "
+                        "do not retry"
+                    ) from cleanup_exc
+                raise RuntimeError("local binary staging cleanup failed") from cleanup_exc
 
 
 @mcp.tool(
