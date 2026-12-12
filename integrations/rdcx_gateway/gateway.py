@@ -928,9 +928,7 @@ async def upload_file(
             "shell_exec",
             {"command": commit_command, "timeout": 120},
         )
-        commit_marker = (
-            f"RDCX_COMMIT_OK:{downloaded['size_bytes']}:{downloaded['sha256']}"
-        )
+        commit_marker = f"RDCX_COMMIT_OK:{downloaded['size_bytes']}:{downloaded['sha256']}"
         _require_remote_marker(commit_result, commit_marker)
         committed = True
         _audit("upload_file", tenant_id, client_id, device_id, "ok", 0)
@@ -989,8 +987,7 @@ async def upload_file(
                 )
                 if committed:
                     raise RuntimeError(
-                        "remote file was committed, but local staging cleanup failed; "
-                        "do not retry"
+                        "remote file was committed, but local staging cleanup failed; do not retry"
                     ) from cleanup_exc
                 raise RuntimeError("local binary staging cleanup failed") from cleanup_exc
 
