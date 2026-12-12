@@ -128,9 +128,9 @@ cd /opt/rdcx-mcp
 sha256sum gateway.py
 cp -a gateway.py gateway.py.backup-20261212-library-upload
 cp -a /etc/rdcx-mcp/registry.json /etc/rdcx-mcp/registry.json.backup-20261212-library-upload
-install -o root -g rdcx-gateway -m 0640 binary_upload.py /opt/rdcx-mcp/binary_upload.py
-patch --dry-run -p1 < gateway-production-f500ea.patch
-patch -p1 < gateway-production-f500ea.patch
+install -o root -g rdcx-gateway -m 0640 integrations/rdcx_gateway/binary_upload.py /opt/rdcx-mcp/binary_upload.py
+patch --dry-run -p1 < integrations/rdcx_gateway/patches/gateway-production-f500ea.patch
+patch -p1 < integrations/rdcx_gateway/patches/gateway-production-f500ea.patch
 /opt/rdcx-mcp/venv/bin/python -m py_compile gateway.py binary_upload.py
 ```
 
