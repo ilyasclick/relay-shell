@@ -10,8 +10,9 @@ import secrets
 import shlex
 import time
 from pathlib import Path
-from pydantic import BaseModel
 from typing import Any
+
+from pydantic import BaseModel
 
 from integrations.rdcx_gateway.binary_files import parse_read_response, validate_range
 try:
@@ -954,7 +955,7 @@ async def upload_file(
                 )
                 _require_remote_marker(cleanup_result, "RDCX_CLEANUP_OK")
                 cleanup_ok = True
-            except Exception:
+            except Exception:  # noqa: BLE001 - always attempt cleanup after a transport failure
                 cleanup_ok = False
         _audit(
             "upload_file",
