@@ -14,18 +14,32 @@ from pydantic import BaseModel
 from typing import Any
 
 from integrations.rdcx_gateway.binary_files import parse_read_response, validate_range
-from integrations.rdcx_gateway.binary_upload import (
-    MAX_UPLOAD_BYTES,
-    build_posix_cleanup_script,
-    build_posix_commit_script,
-    build_posix_prepare_script,
-    build_windows_cleanup_script,
-    build_windows_commit_script,
-    build_windows_prepare_script,
-    build_windows_remote_path,
-    download_openai_file,
-    validate_destination,
-)
+try:
+    from integrations.rdcx_gateway.binary_upload import (
+        MAX_UPLOAD_BYTES,
+        build_posix_cleanup_script,
+        build_posix_commit_script,
+        build_posix_prepare_script,
+        build_windows_cleanup_script,
+        build_windows_commit_script,
+        build_windows_prepare_script,
+        build_windows_remote_path,
+        download_openai_file,
+        validate_destination,
+    )
+except ModuleNotFoundError:
+    from binary_upload import (
+        MAX_UPLOAD_BYTES,
+        build_posix_cleanup_script,
+        build_posix_commit_script,
+        build_posix_prepare_script,
+        build_windows_cleanup_script,
+        build_windows_commit_script,
+        build_windows_prepare_script,
+        build_windows_remote_path,
+        download_openai_file,
+        validate_destination,
+    )
 from mcp import Client
 from mcp.server import MCPServer
 from mcp.server.auth.middleware.auth_context import get_access_token
