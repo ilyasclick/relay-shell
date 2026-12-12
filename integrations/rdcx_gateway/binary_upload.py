@@ -346,6 +346,8 @@ def _open_dir(path):
             if part in ("", ".", ".."):
                 raise RuntimeError("invalid directory component")
             parent_info = os.fstat(fd)
+            if parent_info.st_uid not in (0, os.geteuid()):
+                raise RuntimeError("unsafe ancestor directory owner")
             if parent_info.st_mode & 0o022 and not parent_info.st_mode & stat.S_ISVTX:
                 raise RuntimeError("unsafe writable ancestor directory")
             next_fd = os.open(
@@ -355,6 +357,11 @@ def _open_dir(path):
             )
             os.close(fd)
             fd = next_fd
+        final_info = os.fstat(fd)
+        if final_info.st_uid not in (0, os.geteuid()):
+            raise RuntimeError("unsafe directory owner")
+        if final_info.st_mode & 0o022 and not final_info.st_mode & stat.S_ISVTX:
+            raise RuntimeError("unsafe writable directory")
         return fd
     except Exception:
         os.close(fd)
@@ -524,7 +531,10 @@ function V($p,$strict) {
     $i=gi -LiteralPath $p -Force -ea Stop
     if($i.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'REPARSE_POINT_REFUSED'}
     $a=Get-Acl -LiteralPath $p
-    $ok=@([Security.Principal.WindowsIdentity]::GetCurrent().User.Value,'S-1-5-18','S-1-5-32-544')
+    $ti=(New-Object Security.Principal.NTAccount('NT SERVICE\TrustedInstaller')).Translate([Security.Principal.SecurityIdentifier]).Value
+    $ok=@([Security.Principal.WindowsIdentity]::GetCurrent().User.Value,'S-1-5-18','S-1-5-32-544',$ti)
+    $owner=(New-Object Security.Principal.NTAccount($a.Owner)).Translate([Security.Principal.SecurityIdentifier]).Value
+    if($owner -notin $ok){throw 'UNTRUSTED_DIRECTORY_OWNER'}
     $m=[System.Security.AccessControl.FileSystemRights]::Delete -bor
         [System.Security.AccessControl.FileSystemRights]::DeleteSubdirectoriesAndFiles
     if($strict){$m=$m -bor [System.Security.AccessControl.FileSystemRights]::Write}
