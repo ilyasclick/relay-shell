@@ -170,6 +170,33 @@ class FileParameterTests(unittest.TestCase):
                 )
             self.assertEqual(list(Path(directory).iterdir()), [])
 
+    def test_rejects_stream_over_limit_without_content_length(self):
+        connection = FakeConnection(FakeResponse(b"x" * 1025))
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(ValueError):
+                download_openai_file(
+                    self.file_param,
+                    directory,
+                    max_bytes=1024,
+                    resolver=lambda _host: ["93.184.216.34"],
+                    connection_factory=lambda *_args, **_kwargs: connection,
+                )
+            self.assertEqual(list(Path(directory).iterdir()), [])
+
+    def test_rejects_truncated_content_length(self):
+        connection = FakeConnection(
+            FakeResponse(b"short", headers={"Content-Length": "20"})
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(RuntimeError):
+                download_openai_file(
+                    self.file_param,
+                    directory,
+                    resolver=lambda _host: ["93.184.216.34"],
+                    connection_factory=lambda *_args, **_kwargs: connection,
+                )
+            self.assertEqual(list(Path(directory).iterdir()), [])
+
 
 class DestinationPolicyTests(unittest.TestCase):
     def test_windows_destination_requires_tenant_root(self):
@@ -312,9 +339,12 @@ class WindowsScriptTests(unittest.TestCase):
         self.assertIn("ReparsePoint", prepare)
         self.assertIn("UNTRUSTED_DIRECTORY_WRITE_ACCESS", prepare)
         self.assertIn("CreateNew", prepare)
-        self.assertIn("[IO.File]::Move($stage,$dest)", commit)
+        self.assertIn("[IO.File]::Move($s,$d)", commit)
         self.assertIn("SHA256", commit)
         self.assertIn("RDCX_CLEANUP_OK", cleanup)
+        self.assertLess(len("cmd.exe /d /s /c " + gateway._powershell_encoded(prepare)), 8191)
+        self.assertLess(len("cmd.exe /d /s /c " + gateway._powershell_encoded(commit)), 8191)
+        self.assertLess(len("cmd.exe /d /s /c " + gateway._powershell_encoded(cleanup)), 8191)
 
 
 class GatewayUploadTests(unittest.IsolatedAsyncioTestCase):
