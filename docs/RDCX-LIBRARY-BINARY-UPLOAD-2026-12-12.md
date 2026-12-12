@@ -29,9 +29,9 @@ Production overlay artifacts:
 
 | Artifact | SHA-256 | Size |
 |---|---|---:|
-| `gateway.production.patch` | `720915443b04d478e1f4b43111fc085d1511811496afa3da3de1183cd0c9f304` | 10,308 bytes |
-| `gateway.production.patched.py` (verification copy only) | `aef58ede303c5fdfe48605ec871c4ddc009f54ca77050bdb98e29a55178127a8` | 70,197 bytes |
-| `binary_upload.py` | `4d90b37d4459a0b6e85cbc87a649bf4759c192b875aac27aed306b764cd36e64` | 24,062 bytes |
+| `gateway.production.patch` | `77a340f0746c9db9e90825ad3cc87404263aeb5879d519d3db9b75d3b03693e3` | 10,411 bytes |
+| `gateway.production.patched.py` (verification copy only) | `bb87c90f67c6336f825a74313cb3a416f55a1c052cde2673d073eba6a0e3b4e4` | 70,265 bytes |
+| `binary_upload.py` | `12f2f94bba92d8985cc348352749482745dfabad3a711e05e30158cc32e51bc2` | 24,062 bytes |
 
 The patch applies cleanly with `patch --dry-run -p1` against the captured production source. The helper is a separate file; production import fallback supports the flat deployment layout (`/opt/rdcx-mcp/binary_upload.py`) as well as the repository package layout.
 
@@ -83,6 +83,12 @@ Coverage includes:
 `py_compile` passed for the production-patched Gateway, helper, and tests.
 
 The historical `test_gateway.py` from the GitHub hardening branch was also attempted against current production source. Two existing tests expect `read_file_bytes`, which is present in that branch's newer source but absent from current production. This is a pre-existing source/test-fixture mismatch, not an upload test failure; the production patch intentionally does not import or introduce that unrelated API.
+
+
+### Repository CI qualification
+
+- The initial Ruff gate exposed style issues in the new files; these were corrected and the latest workflow rerun is pending.
+- The separate dependency audit reports existing findings in the unchanged audit-tool pins `filelock==4.2.4` and `opentelemetry-api==1.45.1`. The PR changes no dependency manifests and does not suppress or waive those findings. The release-preparation rehearsal remains gated on a reviewed disposition for that baseline audit state.
 
 ### Live Windows transport acceptance
 
