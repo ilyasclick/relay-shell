@@ -87,8 +87,10 @@ The historical `test_gateway.py` from the GitHub hardening branch was also attem
 
 ### Repository CI qualification
 
-- The initial Ruff gate exposed style issues in the new files; these were corrected and the latest workflow rerun is pending.
-- The separate dependency audit reports existing findings in the unchanged audit-tool pins `filelock==4.2.4` and `opentelemetry-api==1.45.1`. The PR changes no dependency manifests and does not suppress or waive those findings. The release-preparation rehearsal remains gated on a reviewed disposition for that baseline audit state.
+- Main CI passed on Python 3.12 and 3.14: Ruff, mypy --strict, and the full pytest/coverage suite all passed. The privileged seccomp-notify end-to-end test passed on Python 3.14; the Python 3.12 job skipped that platform-specific test.
+- Gitleaks, CodeQL, Dependency Review, documentation checks, and the separate RDCX Gateway Security and Regression workflow passed.
+- Ubuntu 24.04 and 26.04 package/install/recovery rehearsals passed. The separate cross-version recovery rehearsal remains failed because its audit of the frozen legacy `tests/fixtures/upgrade-v0.3/runtime.lock` found 5 known vulnerabilities in one baseline package and requires a reviewed disposition.
+- The separate pip-audit workflow found 31 known vulnerabilities across the unchanged `filelock==4.2.4` and `opentelemetry-api==1.45.1` pins in development/audit requirements. Reported fixed versions include filelock 4.3.0 (one finding lists 4.2.12) and opentelemetry-api 1.45.2. This PR changes no dependency manifests and does not suppress or waive findings. The repository CI aggregate and release-preparation rehearsal therefore remain blocked by pre-existing dependency-audit state, not by the new upload tests.
 
 ### Live Windows transport acceptance
 
@@ -107,7 +109,7 @@ This validates the real Gateway SFTP → Windows host leg and remote commit logi
 
 ## Known blockers to full Library E2E
 
-1. `voice_library_download` is deployed in Maestro 0.6.4 but the current call for the selected Library file returned `BLOCKED_FILE_REFERENCE`. No undocumented endpoint or alternate egress was used.
+1. `voice_library_download` is deployed in Maestro 0.6.4, but current calls returned `BLOCKED_FILE_REFERENCE: this file is unavailable for connector egress` for both a new Remote desktop Library result and the known Orchestration v3 probe. Both files were first successfully materialized with native Files tools, and exact IDs, sizes, SHA-256 values, and `native_export_verified=true` were supplied. No undocumented endpoint or alternate egress was used.
 2. The current production RDCX connector does not yet expose `upload_file`; this patch is not deployed. The `openai/fileParams` descriptor was verified in the isolated MCP tool list only.
 3. No tenant-specific `file_upload_roots` are configured in production. This is fail-closed by design.
 4. A production connector refresh/reconnect is required after deployment so the new MCP tool metadata is loaded by ChatGPT.
