@@ -12,8 +12,8 @@
   },
   "artifacts": {
     "integrations/rdcx_gateway/binary_upload.py": {
-      "sha256": "12f2f94bba92d8985cc348352749482745dfabad3a711e05e30158cc32e51bc2",
-      "size_bytes": 24062
+      "sha256": "d58593797cd85eb072e1687899954ecfc68529c56575b6e79b02d305aaeec2db",
+      "size_bytes": 24985
     },
     "integrations/rdcx_gateway/patches/gateway-production-f500ea.patch": {
       "sha256": "77a340f0746c9db9e90825ad3cc87404263aeb5879d519d3db9b75d3b03693e3",
@@ -21,9 +21,9 @@
       "base_sha256": "f500ea495a9c7d3c0393b859f25cc3cdd41832e11370feba126dca56a0f6ee53"
     },
     "integrations/rdcx_gateway/tests/test_binary_upload.py": {
-      "sha256": "7ff64baa1770f946675a9499483571cddc03df68a1bbc536c6975fd9db0539c4",
-      "size_bytes": 23320,
-      "tests_passed": 24
+      "sha256": "6c2d518ab0083b7e446835537c873bfd603bf8a15553bf42b76d7803491d69eb",
+      "size_bytes": 23692,
+      "tests_passed": 25
     }
   },
   "live_windows_acceptance": {
@@ -48,6 +48,7 @@
     "max_upload_bytes": 104857600,
     "local_spool_mode": "0600",
     "remote_atomic_no_overwrite": true,
+    "trusted_directory_owner_checked": true,
     "sha256_verified_on_host": true,
     "production_services_changed": false,
     "production_registry_changed": false
