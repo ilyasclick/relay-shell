@@ -828,18 +828,45 @@ async def _upload_destination(
     pathmod = ntpath if windows else posixpath
     if path is None or path == "":
         if windows:
-            script = "$ErrorActionPreference='Stop'; $p=[Environment]::GetFolderPath('MyDocuments'); if(-not $p -or -not (Test-Path -LiteralPath $p -PathType Container)){throw 'DOCUMENTS_UNAVAILABLE'}; Write-Output ('RDCX_DEFAULT_DIR:'+$p)"
-            command = _powershell_encoded(script, dev.get("powershell_path", "powershell.exe")) if shell_kind == "cmd" else script
+            script = (
+                "$ErrorActionPreference='Stop'; "
+                "$p=[Environment]::GetFolderPath('MyDocuments'); "
+                "if(-not $p -or -not (Test-Path -LiteralPath $p -PathType Container))"
+                "{throw 'DOCUMENTS_UNAVAILABLE'}; "
+                "Write-Output ('RDCX_DEFAULT_DIR:'+$p)"
+            )
+            command = (
+                _powershell_encoded(
+                    script, dev.get("powershell_path", "powershell.exe")
+                )
+                if shell_kind == "cmd"
+                else script
+            )
         else:
-            command = "python3 -c " + shlex.quote("import os; p=os.path.expanduser('~'); assert os.path.isabs(p) and os.path.isdir(p); print('RDCX_DEFAULT_DIR:'+p)")
-        result = await _backend_call(dev, "shell_exec", {"command": command, "timeout": 30})
+            command = "python3 -c " + shlex.quote(
+                "import os; p=os.path.expanduser('~'); "
+                "assert os.path.isabs(p) and os.path.isdir(p); "
+                "print('RDCX_DEFAULT_DIR:'+p)"
+            )
+        result = await _backend_call(
+            dev, "shell_exec", {"command": command, "timeout": 30}
+        )
         code, output = _parse_exec(result)
-        dirs = [line[len("RDCX_DEFAULT_DIR:"):] for line in output.splitlines() if line.startswith("RDCX_DEFAULT_DIR:")]
-        if code not in (None, 0) or result.startswith(("[ERROR", "[DENIED", "[TIMEOUT")) or len(dirs) != 1:
+        dirs = [
+            line[len("RDCX_DEFAULT_DIR:") :]
+            for line in output.splitlines()
+            if line.startswith("RDCX_DEFAULT_DIR:")
+        ]
+        if (
+            code not in (None, 0)
+            or result.startswith(("[ERROR", "[DENIED", "[TIMEOUT"))
+            or len(dirs) != 1
+        ):
             raise RuntimeError("default upload directory could not be resolved")
         path = pathmod.join(dirs[0], filename)
     elif path.endswith("\\" if windows else "/"):
         path = pathmod.join(path, filename)
+
     # Preserve any explicitly configured tenant restrictions. Otherwise the
     # authorized device's ordinary file capability and OS permissions apply.
     configured = tenant.get("file_upload_roots", {})
@@ -854,7 +881,6 @@ async def _upload_destination(
         shell_kind,
         path,
     )
-
 
 @mcp.tool(
     annotations=ToolAnnotations(
