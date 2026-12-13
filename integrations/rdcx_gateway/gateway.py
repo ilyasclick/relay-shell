@@ -878,6 +878,7 @@ async def _upload_destination(
         path,
     )
 
+
 @mcp.tool(
     annotations=ToolAnnotations(
         read_only_hint=False,
