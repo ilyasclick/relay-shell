@@ -17,6 +17,7 @@ from integrations.rdcx_gateway.binary_upload import (
     build_windows_commit_script,
     build_windows_prepare_script,
     download_openai_file,
+    safe_file_parameter_diagnostics,
     validate_destination,
     validate_file_parameter,
 )
@@ -547,6 +548,122 @@ class GatewayUploadTests(unittest.IsolatedAsyncioTestCase):
             {"download_url", "file_id", "mime_type", "file_name"},
         )
         self.assertEqual(set(file_schema["required"]), {"download_url", "file_id"})
+
+
+class FileParameterDiagnosticsTests(unittest.TestCase):
+    def setUp(self):
+        self.file_param = {
+            "file_id": "file_0123456789abcdef",
+            "download_url": "https://files.oaiusercontent.com/file/temporary?sig=test",
+            "file_name": "fixture.bin",
+            "mime_type": "application/octet-stream",
+        }
+
+    def test_safe_diagnostics_report_id_shape_and_allowlisted_host(self):
+        diagnostics = safe_file_parameter_diagnostics(self.file_param)
+        self.assertTrue(diagnostics["file_id_present"])
+        self.assertEqual(diagnostics["file_id_type"], "string")
+        self.assertEqual(diagnostics["file_id_prefix_class"], "file_")
+        self.assertTrue(diagnostics["file_id_format_valid"])
+        self.assertTrue(diagnostics["download_url_present"])
+        self.assertTrue(diagnostics["download_url_https"])
+        self.assertTrue(diagnostics["download_url_host_allowed"])
+        self.assertTrue(diagnostics["download_url_port_allowed"])
+        rendered = repr(diagnostics)
+        self.assertNotIn(self.file_param["file_id"], rendered)
+        self.assertNotIn(self.file_param["download_url"], rendered)
+
+    def test_invalid_id_error_reports_safe_shape_only(self):
+        invalid_id = "not-a-file-id"
+        param = {**self.file_param, "file_id": invalid_id}
+        with self.assertRaises(ValueError) as caught:
+            validate_file_parameter(param)
+        message = str(caught.exception)
+        self.assertIn("file_id_format_valid': False", message)
+        self.assertIn("download_url_host_allowed': True", message)
+        self.assertNotIn(invalid_id, message)
+        self.assertNotIn(param["download_url"], message)
+
+    def test_disallowed_host_is_reported_without_url_or_token(self):
+        url = "https://example.invalid/download?token=do-not-log"
+        param = {**self.file_param, "download_url": url}
+        with self.assertRaises(ValueError) as caught:
+            validate_file_parameter(param)
+        message = str(caught.exception)
+        self.assertIn("file_id_format_valid': True", message)
+        self.assertIn("download_url_host_allowed': False", message)
+        self.assertNotIn(url, message)
+        self.assertNotIn("do-not-log", message)
+
+
+class DefaultUploadDestinationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_windows_documents_default(self):
+        result = "[exit 0]\\nRDCX_DEFAULT_DIR:D:\\Documents"
+        with patch.object(gateway, "_backend_call", new=AsyncMock(return_value=result)) as backend:
+            root, destination = await gateway._upload_destination(
+                {}, {}, "win", "powershell", None, "fixture.bin"
+            )
+        self.assertEqual(root, r"D:\Documents")
+        self.assertEqual(destination, r"D:\Documents\\fixture.bin")
+        backend.assert_awaited_once()
+
+    async def test_empty_path_uses_windows_documents_default(self):
+        result = "[exit 0]\\nRDCX_DEFAULT_DIR:D:\\Documents"
+        with patch.object(gateway, "_backend_call", new=AsyncMock(return_value=result)) as backend:
+            root, destination = await gateway._upload_destination(
+                {}, {}, "win", "powershell", "", "fixture.bin"
+            )
+        self.assertEqual(root, r"D:\Documents")
+        self.assertEqual(destination, r"D:\Documents\\fixture.bin")
+        backend.assert_awaited_once()
+
+    async def test_posix_default_uses_home_directory(self):
+        result = "[exit 0]\\nRDCX_DEFAULT_DIR:/home/testuser"
+        with patch.object(gateway, "_backend_call", new=AsyncMock(return_value=result)) as backend:
+            root, destination = await gateway._upload_destination(
+                {}, {}, "linux", "posix", None, "fixture.bin"
+            )
+        self.assertEqual(root, "/home/testuser")
+        self.assertEqual(destination, "/home/testuser/fixture.bin")
+        backend.assert_awaited_once()
+
+    async def test_explicit_file_path_is_used_without_remote_resolution(self):
+        with patch.object(gateway, "_backend_call", new=AsyncMock()) as backend:
+            root, destination = await gateway._upload_destination(
+                {}, {}, "win", "powershell", r"D:\Documents\\explicit.bin", "fixture.bin"
+            )
+        self.assertEqual(root, r"D:\Documents")
+        self.assertEqual(destination, r"D:\Documents\\explicit.bin")
+        backend.assert_not_awaited()
+
+    async def test_trailing_separator_appends_original_filename(self):
+        with patch.object(gateway, "_backend_call", new=AsyncMock()) as backend:
+            root, destination = await gateway._upload_destination(
+                {}, {}, "win", "powershell", "D:\\Uploads\\", "fixture.bin"
+            )
+        self.assertEqual(root, r"D:\Uploads")
+        self.assertEqual(destination, r"D:\Uploads\\fixture.bin")
+        backend.assert_not_awaited()
+
+    async def test_explicit_tenant_root_remains_enforced(self):
+        tenant = {"file_upload_roots": {"win": [r"D:\Allowed"]}}
+        with patch.object(gateway, "_backend_call", new=AsyncMock()) as backend:
+            with self.assertRaises(PermissionError):
+                await gateway._upload_destination(
+                    {}, tenant, "win", "powershell", r"D:\Documents\\fixture.bin", "fixture.bin"
+                )
+        backend.assert_not_awaited()
+
+    async def test_default_resolution_failure_is_explicit(self):
+        with patch.object(
+            gateway,
+            "_backend_call",
+            new=AsyncMock(return_value="[exit 1]\\nDOCUMENTS_UNAVAILABLE"),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "default upload directory could not be resolved"):
+                await gateway._upload_destination(
+                    {}, {}, "win", "powershell", None, "fixture.bin"
+                )
 
 
 if __name__ == "__main__":
