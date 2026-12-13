@@ -598,27 +598,27 @@ class FileParameterDiagnosticsTests(unittest.TestCase):
 
 class DefaultUploadDestinationTests(unittest.IsolatedAsyncioTestCase):
     async def test_windows_documents_default(self):
-        result = "[exit 0]\\nRDCX_DEFAULT_DIR:D:\\Documents"
+        result = "[exit 0]\nRDCX_DEFAULT_DIR:D:\\Documents"
         with patch.object(gateway, "_backend_call", new=AsyncMock(return_value=result)) as backend:
             root, destination = await gateway._upload_destination(
                 {}, {}, "win", "powershell", None, "fixture.bin"
             )
         self.assertEqual(root, r"D:\Documents")
-        self.assertEqual(destination, r"D:\Documents\\fixture.bin")
+        self.assertEqual(destination, r"D:\Documents\fixture.bin")
         backend.assert_awaited_once()
 
     async def test_empty_path_uses_windows_documents_default(self):
-        result = "[exit 0]\\nRDCX_DEFAULT_DIR:D:\\Documents"
+        result = "[exit 0]\nRDCX_DEFAULT_DIR:D:\\Documents"
         with patch.object(gateway, "_backend_call", new=AsyncMock(return_value=result)) as backend:
             root, destination = await gateway._upload_destination(
                 {}, {}, "win", "powershell", "", "fixture.bin"
             )
         self.assertEqual(root, r"D:\Documents")
-        self.assertEqual(destination, r"D:\Documents\\fixture.bin")
+        self.assertEqual(destination, r"D:\Documents\fixture.bin")
         backend.assert_awaited_once()
 
     async def test_posix_default_uses_home_directory(self):
-        result = "[exit 0]\\nRDCX_DEFAULT_DIR:/home/testuser"
+        result = "[exit 0]\nRDCX_DEFAULT_DIR:/home/testuser"
         with patch.object(gateway, "_backend_call", new=AsyncMock(return_value=result)) as backend:
             root, destination = await gateway._upload_destination(
                 {}, {}, "linux", "posix", None, "fixture.bin"
@@ -630,10 +630,10 @@ class DefaultUploadDestinationTests(unittest.IsolatedAsyncioTestCase):
     async def test_explicit_file_path_is_used_without_remote_resolution(self):
         with patch.object(gateway, "_backend_call", new=AsyncMock()) as backend:
             root, destination = await gateway._upload_destination(
-                {}, {}, "win", "powershell", r"D:\Documents\\explicit.bin", "fixture.bin"
+                {}, {}, "win", "powershell", r"D:\Documents\explicit.bin", "fixture.bin"
             )
         self.assertEqual(root, r"D:\Documents")
-        self.assertEqual(destination, r"D:\Documents\\explicit.bin")
+        self.assertEqual(destination, r"D:\Documents\explicit.bin")
         backend.assert_not_awaited()
 
     async def test_trailing_separator_appends_original_filename(self):
@@ -642,7 +642,7 @@ class DefaultUploadDestinationTests(unittest.IsolatedAsyncioTestCase):
                 {}, {}, "win", "powershell", "D:\\Uploads\\", "fixture.bin"
             )
         self.assertEqual(root, r"D:\Uploads")
-        self.assertEqual(destination, r"D:\Uploads\\fixture.bin")
+        self.assertEqual(destination, r"D:\Uploads\fixture.bin")
         backend.assert_not_awaited()
 
     async def test_explicit_tenant_root_remains_enforced(self):
@@ -650,7 +650,7 @@ class DefaultUploadDestinationTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(gateway, "_backend_call", new=AsyncMock()) as backend:
             with self.assertRaises(PermissionError):
                 await gateway._upload_destination(
-                    {}, tenant, "win", "powershell", r"D:\Documents\\fixture.bin", "fixture.bin"
+                    {}, tenant, "win", "powershell", r"D:\Documents\fixture.bin", "fixture.bin"
                 )
         backend.assert_not_awaited()
 
@@ -658,7 +658,7 @@ class DefaultUploadDestinationTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(
             gateway,
             "_backend_call",
-            new=AsyncMock(return_value="[exit 1]\\nDOCUMENTS_UNAVAILABLE"),
+            new=AsyncMock(return_value="[exit 1]\nDOCUMENTS_UNAVAILABLE"),
         ):
             with self.assertRaisesRegex(RuntimeError, "default upload directory could not be resolved"):
                 await gateway._upload_destination(
