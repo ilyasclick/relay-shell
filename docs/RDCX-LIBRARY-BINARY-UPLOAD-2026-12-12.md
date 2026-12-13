@@ -156,3 +156,38 @@ patch -p1 < integrations/rdcx_gateway/patches/gateway-production-f500ea.patch
 **DONE:** isolated implementation, production-specific patch, automated negative/positive tests, live authorized Windows SFTP + atomic-commit acceptance, and cleanup verification.
 
 **BLOCKED:** live ChatGPT Library → RDCX upload and production activation. Required gates are the separate deployment approval, tenant root configuration, connector refresh, and a real OpenAI `fileParams` handoff.
+
+
+## 2026-12-13 follow-up — production default path and File Params diagnosis
+
+This addendum supersedes the earlier rollout/deployment status above where it conflicts; the original 2026-12-12 record is retained as historical evidence.
+
+### Production state
+
+- The initial production upload implementation was applied to the exact captured production baseline and verified as recorded above.
+- The 2026-12-13 default-path follow-up was applied to the resulting production Gateway baseline SHA-256 `de0b487a26ae8f963400f647960e22b852895745e7af0ceb507d0c7fdae9a995`.
+- Installed Gateway SHA-256 after the follow-up: `1d4b22c0a88df238230cf21313244a20b9cec50bc3906531cadf30db81aded2c`; service readback: active.
+- Exact follow-up patch: `integrations/rdcx_gateway/patches/gateway-production-de0b487-default-path.patch`, SHA-256 `7d7ce9ad9d79214b9b587b7a54007f9d5144a20bbf6bc1a2d174d4542cdc7ff5`, 4,112 bytes. It applies to the exact `de0b487...` baseline, not to the older `f500ea...` baseline.
+- No tenant registry, device grant, authentication, or egress policy was changed.
+
+### Destination behavior
+
+- Omitted or empty `path`: resolve Windows My Documents or POSIX home directory, then append the original attachment filename.
+- The authorized Windows host resolves My Documents to `D:\\Documents`.
+- Explicit absolute file paths are used as supplied.
+- A trailing directory separator appends the original attachment filename.
+- Existing explicit `file_upload_roots[device_id]` restrictions remain enforced. When no explicit root is configured, the destination parent is validated as the bounded upload root and normal device capability/OS permissions still apply.
+
+### Live MCP descriptor readback
+
+- The live Gateway descriptor exposes `openai/fileParams: ["file"]`.
+- The top-level `file` input is an object with `download_url`, `file_id`, `mime_type`, and `file_name`; only `download_url` and `file_id` are required.
+- `path` is optional in the live server descriptor. The currently connected client wrapper still advertises it as required; an empty string is accepted by the deployed server as the compatibility form for the default destination.
+
+### File Params E2E status and safe diagnostics
+
+- The previous real invocation reached `validate_file_parameter` and failed with `invalid ChatGPT file id` before any HTTP download, local spool creation, SFTP transfer, or Windows write. No E2E pass is claimed.
+- Existing Gateway journal entries contain no file ID or download URL, so the exact received object shape cannot be reconstructed retrospectively.
+- The PR branch now adds safe diagnostics for the next real invocation: object/field presence, field type, ID length, prefix class, ID-format result, HTTPS result, allowlisted-host match, and port result. It never returns the actual ID, URL, hostname, query, or token. Acceptance and host/egress checks are unchanged.
+- The previous chat's 3,616-byte non-secret test artifact has the expected SHA-256 `62487cf088d7e4062d7a890f2c14a2aba23f3a0fe7af97a5b3b6ab74e6631783`; it is not attached to the current conversation context. The single required owner action is to attach that file again in this chat. Then invoke the existing production `upload_file` against `win10-ilyas` with `path=""`, verify remote size/SHA-256, and remove the test file.
+- No manually constructed download URL, alternate export route, prior Maestro `BLOCKED_FILE_REFERENCE` retry, authorization change, or egress bypass was used.
