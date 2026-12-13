@@ -1,0 +1,94 @@
+--- a/gateway.py
++++ b/gateway.py
+@@ -5,6 +5,7 @@
+ import json
+ import os
+ import posixpath
++import ntpath
+ import re
+ import secrets
+ import shlex
+@@ -66,6 +67,7 @@
+         build_windows_remote_path,
+         download_openai_file,
+         validate_destination,
++        validate_file_parameter,
+     )
+ except ModuleNotFoundError:
+     from binary_upload import (
+@@ -79,6 +81,7 @@
+         build_windows_remote_path,
+         download_openai_file,
+         validate_destination,
++        validate_file_parameter,
+     )
+ 
+ AUTH_ENABLED = os.getenv("RDCX_GATEWAY_AUTH_ENABLED", "true").lower() == "true"
+@@ -1100,6 +1103,38 @@
+     return {"session_id": session_id, "result": result}
+ 
+ 
++
++async def _upload_destination(
++    dev: dict[str, Any], tenant: dict[str, Any], device_id: str,
++    shell_kind: str, path: str | None, filename: str,
++) -> tuple[str, str]:
++    windows = shell_kind in {"cmd", "powershell"}
++    pathmod = ntpath if windows else posixpath
++    if path is None or path == "":
++        if windows:
++            script = "$ErrorActionPreference='Stop'; $p=[Environment]::GetFolderPath('MyDocuments'); if(-not $p -or -not (Test-Path -LiteralPath $p -PathType Container)){throw 'DOCUMENTS_UNAVAILABLE'}; Write-Output ('RDCX_DEFAULT_DIR:'+$p)"
++            command = _powershell_encoded(script, dev.get("powershell_path", "powershell.exe")) if shell_kind == "cmd" else script
++        else:
++            command = "python3 -c " + shlex.quote("import os; p=os.path.expanduser('~'); assert os.path.isabs(p) and os.path.isdir(p); print('RDCX_DEFAULT_DIR:'+p)")
++        result = await _backend_call(dev, "shell_exec", {"command": command, "timeout": 30})
++        code, output = _parse_exec(result)
++        dirs = [line[len("RDCX_DEFAULT_DIR:"):] for line in output.splitlines() if line.startswith("RDCX_DEFAULT_DIR:")]
++        if code not in (None, 0) or result.startswith(("[ERROR", "[DENIED", "[TIMEOUT")) or len(dirs) != 1:
++            raise RuntimeError("default upload directory could not be resolved")
++        path = pathmod.join(dirs[0], filename)
++    elif path.endswith("\\" if windows else "/"):
++        path = pathmod.join(path, filename)
++    # Preserve any explicitly configured tenant restrictions. Otherwise the
++    # authorized device's ordinary file capability and OS permissions apply.
++    configured = tenant.get("file_upload_roots", {})
++    if not isinstance(configured, dict):
++        raise PermissionError("invalid upload configuration")
++    if device_id in configured:
++        return validate_destination(tenant, device_id, shell_kind, path)
++    parent = pathmod.dirname(path)
++    return validate_destination({"file_upload_roots": {device_id: [parent]}}, device_id, shell_kind, path)
++
++
+ @mcp.tool(
+     annotations=ToolAnnotations(
+         read_only_hint=False,
+@@ -1111,14 +1146,16 @@
+ )
+ async def upload_file(
+     device_id: str,
+-    path: str,
+     file: OpenAIFileParam,
++    path: str | None = None,
+ ) -> dict[str, Any]:
+     """Upload one ChatGPT Library file to a granted RDCX host.
+ 
+     The file is fetched only from the exact ChatGPT file host, staged with mode
+     0600, transferred through the existing SSH/SFTP backend, remotely hashed,
+     and atomically committed without overwriting an existing destination.
++    Omit path to use Windows Documents or the POSIX home directory; a trailing
++    path separator selects a directory and preserves the attachment filename.
+     """
+     client_id, tenant_id, tenant = await _principal()
+     reg = _registry()
+@@ -1130,8 +1167,9 @@
+     if not is_windows and shell_kind != "posix":
+         raise NotImplementedError("binary upload is not supported by this device shell")
+ 
+-    root, destination = validate_destination(tenant, device_id, shell_kind, path)
+     file_param = file.model_dump(exclude_none=True)
++    _, _, filename = validate_file_parameter(file_param)
++    root, destination = await _upload_destination(dev, tenant, device_id, shell_kind, path, filename)
+     transfer_id = secrets.token_hex(16)
+     stage_name = f".rdcx-upload-{transfer_id}.part"
+     if is_windows:
