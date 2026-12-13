@@ -666,9 +666,7 @@ class DefaultUploadDestinationTests(unittest.IsolatedAsyncioTestCase):
                 "_backend_call",
                 new=AsyncMock(return_value="[exit 1]\nDOCUMENTS_UNAVAILABLE"),
             ),
-            self.assertRaisesRegex(
-                RuntimeError, "default upload directory could not be resolved"
-            ),
+            self.assertRaisesRegex(RuntimeError, "default upload directory could not be resolved"),
         ):
             await gateway._upload_destination(
                 {"powershell_path": "powershell.exe"}, {}, "win", "cmd", None, "fixture.bin"
