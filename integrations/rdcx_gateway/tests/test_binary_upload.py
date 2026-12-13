@@ -650,25 +650,29 @@ class DefaultUploadDestinationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_explicit_tenant_root_remains_enforced(self):
         tenant = {"file_upload_roots": {"win": [r"D:\Allowed"]}}
-        with patch.object(gateway, "_backend_call", new=AsyncMock()) as backend:
-            with self.assertRaises(PermissionError):
-                await gateway._upload_destination(
-                    {}, tenant, "win", "cmd", r"D:\Documents\fixture.bin", "fixture.bin"
-                )
+        with (
+            patch.object(gateway, "_backend_call", new=AsyncMock()) as backend,
+            self.assertRaises(PermissionError),
+        ):
+            await gateway._upload_destination(
+                {}, tenant, "win", "cmd", r"D:\Documents\fixture.bin", "fixture.bin"
+            )
         backend.assert_not_awaited()
 
     async def test_default_resolution_failure_is_explicit(self):
-        with patch.object(
-            gateway,
-            "_backend_call",
-            new=AsyncMock(return_value="[exit 1]\nDOCUMENTS_UNAVAILABLE"),
-        ):
-            with self.assertRaisesRegex(
+        with (
+            patch.object(
+                gateway,
+                "_backend_call",
+                new=AsyncMock(return_value="[exit 1]\nDOCUMENTS_UNAVAILABLE"),
+            ),
+            self.assertRaisesRegex(
                 RuntimeError, "default upload directory could not be resolved"
-            ):
-                await gateway._upload_destination(
-                    {"powershell_path": "powershell.exe"}, {}, "win", "cmd", None, "fixture.bin"
-                )
+            ),
+        ):
+            await gateway._upload_destination(
+                {"powershell_path": "powershell.exe"}, {}, "win", "cmd", None, "fixture.bin"
+            )
 
 
 if __name__ == "__main__":
