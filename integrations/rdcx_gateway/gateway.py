@@ -3,9 +3,9 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import ntpath
 import os
 import posixpath
-import ntpath
 import re
 import secrets
 import shlex
