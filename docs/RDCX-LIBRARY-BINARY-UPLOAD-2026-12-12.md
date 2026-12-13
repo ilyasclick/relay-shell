@@ -182,15 +182,20 @@ This addendum supersedes the earlier rollout/deployment status above where it co
 
 - The live Gateway descriptor exposes `openai/fileParams: ["file"]`.
 - The top-level `file` input is an object with `download_url`, `file_id`, `mime_type`, and `file_name`; only `download_url` and `file_id` are required.
-- `path` is optional in the live server descriptor. The currently connected client wrapper still advertises it as required; an empty string is accepted by the deployed server as the compatibility form for the default destination.
+- `path` is optional in the live server descriptor. The currently connected action wrapper instead advertises `file: string` and requires `path`, so it is stale/incompatible. The deployed server accepts `path=""` as the compatibility form for the default destination.
 
 ### File Params E2E status and safe diagnostics
 
 - The previous real invocation reached `validate_file_parameter` and failed with `invalid ChatGPT file id` before any HTTP download, local spool creation, SFTP transfer, or Windows write. No E2E pass is claimed.
-- Existing Gateway journal entries contain no file ID or download URL, so the exact received object shape cannot be reconstructed retrospectively.
+- Existing Gateway journal entries contain no file ID or download URL, so the exact object from the earlier invalid-ID attempt cannot be reconstructed retrospectively.
+- The test attachment is present in the current conversation; its materialized bytes are 3,616 bytes and SHA-256 matches the owner's expected value.
+- A current call through the connected action wrapper with `file=""` reached the Gateway but failed Pydantic validation because `file` arrived as a string rather than an `OpenAIFileParam` object. Omitting `file` is rejected locally because the wrapper marks it required. This confirms a client/action-wrapper schema defect, not a Gateway validator defect.
 - Safe diagnostics are now installed in the production helper `/opt/rdcx-mcp/binary_upload.py`: object/field presence, field type, ID length, prefix class, ID-format result, HTTPS result, allowlisted-host match, and port result. It never returns the actual ID, URL, hostname, query, or token. Acceptance and host/egress checks are unchanged.
 - Installed helper SHA-256: `a999aff0b1acc1dcad1c3a2af12f4b1ddcf616e191e0d170c4433aafa70baf3a`, 27,930 bytes, mode `0640`, owner `root:rdcx-gateway`. The Gateway was restarted; service readback is active and its process ID changed.
 - Exact production diagnostic patch: `integrations/rdcx_gateway/patches/binary_upload-production-151bd53-safe-diagnostics.patch`, 4,923 bytes, SHA-256 `3c02bc616d9166aa8d86e35bb0fef5919792a48941a55fe3f1a3b88815258fc1`, guarded by the original helper SHA-256 `151bd53f797d760e3cc94cf6e3185e7a05d39d7b5e32b0d690b4d6b4219b4feb`.
-- Post-install safe-diagnostics self-test passed: invalid synthetic ID was rejected, allowlisted-host match was reported, and raw synthetic ID/URL/token leak checks passed. This does not substitute for the real File Params E2E.
-- The previous chat's 3,616-byte non-secret test artifact has the expected SHA-256 `62487cf088d7e4062d7a890f2c14a2aba23f3a0fe7af97a5b3b6ab74e6631783`; it is not attached to the current conversation context. The single required owner action is to attach that file again in this chat. Then invoke the existing production `upload_file` against `win10-ilyas` with `path=""`, verify remote size/SHA-256, and remove the test file.
+- Post-install safe-diagnostics self-test passed: invalid synthetic ID was rejected, allowlisted-host match was reported, and raw synthetic ID/URL/token leak checks passed. The current string-type wrapper failure occurs before the safe diagnostics are reached; this does not substitute for the real File Params E2E.
+- The current conversation attachment has the expected SHA-256 `62487cf088d7e4062d7a890f2c14a2aba23f3a0fe7af97a5b3b6ab74e6631783`; no reattachment is required.
+- The single required owner action is to refresh/reconnect the existing RDCX Gate client integration so its exposed action schema passes the `file` value as the documented `OpenAIFileParam` object and makes `path` optional. Do not change Gateway authorization or egress. After refresh, invoke the existing production `upload_file` against `win10-ilyas` with `path=""`, verify remote size/SHA-256, remove the test file, and verify its absence.
+- After the rejected call, the Windows default target was checked again and remained absent. No download, spool, SFTP, or Windows write occurred.
 - No manually constructed download URL, alternate export route, prior Maestro `BLOCKED_FILE_REFERENCE` retry, authorization change, or egress bypass was used.
+- Library result `/Remote desktop/branches/rdcx-library-binary-upload-20261212/RESULT-v003.md` was saved and byte-readback verified: 7,395 bytes, SHA-256 `cb428facc8757b29a4c5e77ac81aae87ca919800a33fb621792eb3e1b04e3248`.
