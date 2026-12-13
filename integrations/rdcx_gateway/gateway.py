@@ -836,9 +836,7 @@ async def _upload_destination(
                 "Write-Output ('RDCX_DEFAULT_DIR:'+$p)"
             )
             command = (
-                _powershell_encoded(
-                    script, dev.get("powershell_path", "powershell.exe")
-                )
+                _powershell_encoded(script, dev.get("powershell_path", "powershell.exe"))
                 if shell_kind == "cmd"
                 else script
             )
@@ -848,9 +846,7 @@ async def _upload_destination(
                 "assert os.path.isabs(p) and os.path.isdir(p); "
                 "print('RDCX_DEFAULT_DIR:'+p)"
             )
-        result = await _backend_call(
-            dev, "shell_exec", {"command": command, "timeout": 30}
-        )
+        result = await _backend_call(dev, "shell_exec", {"command": command, "timeout": 30})
         code, output = _parse_exec(result)
         dirs = [
             line[len("RDCX_DEFAULT_DIR:") :]
