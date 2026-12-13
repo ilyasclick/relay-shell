@@ -601,7 +601,7 @@ class DefaultUploadDestinationTests(unittest.IsolatedAsyncioTestCase):
         result = "[exit 0]\nRDCX_DEFAULT_DIR:D:\\Documents"
         with patch.object(gateway, "_backend_call", new=AsyncMock(return_value=result)) as backend:
             root, destination = await gateway._upload_destination(
-                {}, {}, "win", "powershell", None, "fixture.bin"
+                {"powershell_path": "powershell.exe"}, {}, "win", "cmd", None, "fixture.bin"
             )
         self.assertEqual(root, r"D:\Documents")
         self.assertEqual(destination, r"D:\Documents\fixture.bin")
@@ -611,7 +611,7 @@ class DefaultUploadDestinationTests(unittest.IsolatedAsyncioTestCase):
         result = "[exit 0]\nRDCX_DEFAULT_DIR:D:\\Documents"
         with patch.object(gateway, "_backend_call", new=AsyncMock(return_value=result)) as backend:
             root, destination = await gateway._upload_destination(
-                {}, {}, "win", "powershell", "", "fixture.bin"
+                {"powershell_path": "powershell.exe"}, {}, "win", "cmd", "", "fixture.bin"
             )
         self.assertEqual(root, r"D:\Documents")
         self.assertEqual(destination, r"D:\Documents\fixture.bin")
@@ -630,7 +630,7 @@ class DefaultUploadDestinationTests(unittest.IsolatedAsyncioTestCase):
     async def test_explicit_file_path_is_used_without_remote_resolution(self):
         with patch.object(gateway, "_backend_call", new=AsyncMock()) as backend:
             root, destination = await gateway._upload_destination(
-                {}, {}, "win", "powershell", r"D:\Documents\explicit.bin", "fixture.bin"
+                {}, {}, "win", "cmd", r"D:\Documents\explicit.bin", "fixture.bin"
             )
         self.assertEqual(root, r"D:\Documents")
         self.assertEqual(destination, r"D:\Documents\explicit.bin")
@@ -639,7 +639,7 @@ class DefaultUploadDestinationTests(unittest.IsolatedAsyncioTestCase):
     async def test_trailing_separator_appends_original_filename(self):
         with patch.object(gateway, "_backend_call", new=AsyncMock()) as backend:
             root, destination = await gateway._upload_destination(
-                {}, {}, "win", "powershell", "D:\\Uploads\\", "fixture.bin"
+                {}, {}, "win", "cmd", "D:\\Uploads\\", "fixture.bin"
             )
         self.assertEqual(root, r"D:\Uploads")
         self.assertEqual(destination, r"D:\Uploads\fixture.bin")
@@ -650,7 +650,7 @@ class DefaultUploadDestinationTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(gateway, "_backend_call", new=AsyncMock()) as backend:
             with self.assertRaises(PermissionError):
                 await gateway._upload_destination(
-                    {}, tenant, "win", "powershell", r"D:\Documents\fixture.bin", "fixture.bin"
+                    {}, tenant, "win", "cmd", r"D:\Documents\fixture.bin", "fixture.bin"
                 )
         backend.assert_not_awaited()
 
@@ -662,7 +662,7 @@ class DefaultUploadDestinationTests(unittest.IsolatedAsyncioTestCase):
         ):
             with self.assertRaisesRegex(RuntimeError, "default upload directory could not be resolved"):
                 await gateway._upload_destination(
-                    {}, {}, "win", "powershell", None, "fixture.bin"
+                    {"powershell_path": "powershell.exe"}, {}, "win", "cmd", None, "fixture.bin"
                 )
 
 
