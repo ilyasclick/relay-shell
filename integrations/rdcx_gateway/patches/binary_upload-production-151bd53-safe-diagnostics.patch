@@ -1,0 +1,123 @@
+--- a/binary_upload.py
++++ b/binary_upload.py
+@@ -51,28 +51,103 @@
+         self.sock = self._context.wrap_socket(raw, server_hostname=self.host)
+ 
+ 
++def safe_file_parameter_diagnostics(
++    file_param: object,
++) -> dict[str, bool | int | str]:
++    """Describe File Params shape without returning identifiers, URLs, or tokens."""
++    diagnostics: dict[str, bool | int | str] = {
++        "container_type": type(file_param).__name__,
++        "file_id_present": False,
++        "file_id_type": "missing",
++        "file_id_length": 0,
++        "file_id_prefix_class": "missing",
++        "file_id_format_valid": False,
++        "download_url_present": False,
++        "download_url_type": "missing",
++        "download_url_length": 0,
++        "download_url_https": False,
++        "download_url_host_allowed": False,
++        "download_url_port_allowed": False,
++    }
++    if not isinstance(file_param, dict):
++        return diagnostics
++
++    diagnostics["file_id_present"] = "file_id" in file_param
++    file_id = file_param.get("file_id")
++    if "file_id" in file_param:
++        diagnostics["file_id_type"] = (
++            "string" if isinstance(file_id, str) else type(file_id).__name__
++        )
++    if isinstance(file_id, str):
++        diagnostics["file_id_length"] = len(file_id)
++        if file_id.startswith("file_"):
++            diagnostics["file_id_prefix_class"] = "file_"
++        elif file_id.startswith("file-"):
++            diagnostics["file_id_prefix_class"] = "file-"
++        elif not file_id:
++            diagnostics["file_id_prefix_class"] = "empty"
++        else:
++            diagnostics["file_id_prefix_class"] = "other"
++        diagnostics["file_id_format_valid"] = bool(_FILE_ID.fullmatch(file_id))
++
++    diagnostics["download_url_present"] = "download_url" in file_param
++    url = file_param.get("download_url")
++    if "download_url" in file_param:
++        diagnostics["download_url_type"] = (
++            "string" if isinstance(url, str) else type(url).__name__
++        )
++    if isinstance(url, str):
++        diagnostics["download_url_length"] = len(url)
++        try:
++            parsed = urlsplit(url)
++            port = parsed.port
++            diagnostics["download_url_https"] = parsed.scheme == "https"
++            diagnostics["download_url_host_allowed"] = (
++                parsed.hostname in ALLOWED_FILE_HOSTS
++            )
++            diagnostics["download_url_port_allowed"] = port in (None, 443)
++        except ValueError:
++            pass
++    return diagnostics
++
++
+ def validate_file_parameter(file_param: dict) -> tuple[str, str, str]:
+     if not isinstance(file_param, dict):
+-        raise ValueError("file parameter must be an object")
++        raise ValueError(
++            "file parameter must be an object; "
++            f"safe_diagnostics={safe_file_parameter_diagnostics(file_param)!r}"
++        )
+     allowed = {"download_url", "file_id", "mime_type", "file_name"}
+     if set(file_param) - allowed:
+         raise ValueError("file parameter contains unsupported fields")
+ 
+     file_id = file_param.get("file_id")
+     if not isinstance(file_id, str) or not _FILE_ID.fullmatch(file_id):
+-        raise ValueError("invalid ChatGPT file id")
++        raise ValueError(
++            "invalid ChatGPT file id; "
++            f"safe_diagnostics={safe_file_parameter_diagnostics(file_param)!r}"
++        )
+ 
+     url = file_param.get("download_url")
+     if not isinstance(url, str) or not url or len(url) > 8192:
+-        raise ValueError("invalid ChatGPT file download URL")
++        raise ValueError(
++            "invalid ChatGPT file download URL; "
++            f"safe_diagnostics={safe_file_parameter_diagnostics(file_param)!r}"
++        )
+     if any(ord(char) < 0x20 or ord(char) == 0x7F for char in url):
+-        raise ValueError("invalid ChatGPT file download URL")
++        raise ValueError(
++            "invalid ChatGPT file download URL; "
++            f"safe_diagnostics={safe_file_parameter_diagnostics(file_param)!r}"
++        )
+ 
+     parsed = urlsplit(url)
+     try:
+         port = parsed.port
+     except ValueError as exc:
+-        raise ValueError("invalid ChatGPT file download URL") from exc
++        raise ValueError(
++            "invalid ChatGPT file download URL; "
++            f"safe_diagnostics={safe_file_parameter_diagnostics(file_param)!r}"
++        ) from exc
+     if (
+         parsed.scheme != "https"
+         or parsed.hostname not in ALLOWED_FILE_HOSTS
+@@ -83,7 +158,10 @@
+         or not parsed.path.startswith("/")
+         or "\\" in parsed.path
+     ):
+-        raise ValueError("ChatGPT file URL host or scheme is not allowed")
++        raise ValueError(
++            "ChatGPT file URL host or scheme is not allowed; "
++            f"safe_diagnostics={safe_file_parameter_diagnostics(file_param)!r}"
++        )
+ 
+     file_name = file_param.get("file_name") or "attachment.bin"
+     if (
