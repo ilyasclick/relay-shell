@@ -93,18 +93,14 @@ def safe_file_parameter_diagnostics(
     diagnostics["download_url_present"] = "download_url" in file_param
     url = file_param.get("download_url")
     if "download_url" in file_param:
-        diagnostics["download_url_type"] = (
-            "string" if isinstance(url, str) else type(url).__name__
-        )
+        diagnostics["download_url_type"] = "string" if isinstance(url, str) else type(url).__name__
     if isinstance(url, str):
         diagnostics["download_url_length"] = len(url)
         try:
             parsed = urlsplit(url)
             port = parsed.port
             diagnostics["download_url_https"] = parsed.scheme == "https"
-            diagnostics["download_url_host_allowed"] = (
-                parsed.hostname in ALLOWED_FILE_HOSTS
-            )
+            diagnostics["download_url_host_allowed"] = parsed.hostname in ALLOWED_FILE_HOSTS
             diagnostics["download_url_port_allowed"] = port in (None, 443)
         except ValueError:
             pass
