@@ -1,0 +1,75 @@
+{
+  "artifact": "RDCX-LIBRARY-BINARY-UPLOAD-2026-12-12",
+  "status": "IMPLEMENTED_IN_ISOLATED_BRANCH",
+  "production_deployed": false,
+  "branch": "rdcx-library-binary-upload-20261212",
+  "base_branch": "rdcx-gate-hardening",
+  "base_commit": "f0534a966d0e89fd56ae181113239922e74496e4",
+  "production_gateway": {
+    "path": "/opt/rdcx-mcp/gateway.py",
+    "sha256_before": "f500ea495a9c7d3c0393b859f25cc3cdd41832e11370feba126dca56a0f6ee53",
+    "patched_verification_copy_sha256": "de0b487a26ae8f963400f647960e22b852895745e7af0ceb507d0c7fdae9a995"
+  },
+  "artifacts": {
+    "integrations/rdcx_gateway/binary_upload.py": {
+      "sha256": "151bd53f797d760e3cc94cf6e3185e7a05d39d7b5e32b0d690b4d6b4219b4feb",
+      "size_bytes": 24973
+    },
+    "integrations/rdcx_gateway/patches/gateway-production-f500ea.patch": {
+      "sha256": "91694ef5153b3ade2f4cc6067ca3388cdec4d3156b68c23e00f2b464503ce028",
+      "size_bytes": 10357,
+      "base_sha256": "f500ea495a9c7d3c0393b859f25cc3cdd41832e11370feba126dca56a0f6ee53"
+    },
+    "integrations/rdcx_gateway/tests/test_binary_upload.py": {
+      "sha256": "6aa409419d227c13e25d0e9e38bfc1573b2b18d1a610cbe159049ae3b708ebba",
+      "size_bytes": 23670,
+      "tests_passed": 25
+    }
+  },
+  "live_windows_acceptance": {
+    "device": "win10-ilyas",
+    "size_bytes": 1025,
+    "sha256": "a0436565332dd66f8c0b3816fc1931c41df672764f5d571e1d5397dc0248d61a",
+    "sftp": "PASS",
+    "remote_sha256": "PASS",
+    "atomic_commit": "PASS",
+    "remote_stage_cleanup": "PASS",
+    "live_sha256_mismatch_rejection": "PASS",
+    "mismatch_destination_absent": true,
+    "test_file_and_directory_cleanup": "VERIFIED_ABSENT"
+  },
+  "library_e2e": {
+    "status": "BLOCKED",
+    "reason": "Maestro voice_library_download returned BLOCKED_FILE_REFERENCE for two exact files after native materialization and native_export_verified=true; production RDCX upload_file and OpenAI fileParams handoff are not deployed or connector-refreshed."
+  },
+  "ci": {
+    "python_3_12": "PASS",
+    "python_3_14": "PASS",
+    "ruff": "PASS",
+    "mypy_strict": "PASS",
+    "pytest_coverage": "PASS",
+    "seccomp_notify_e2e_py314": "PASS",
+    "gitleaks": "PASS",
+    "codeql": "PASS",
+    "dependency_review": "PASS",
+    "rdcx_gateway_security_regression": "PASS",
+    "docs": "PASS",
+    "package_install_rehearsal_ubuntu_24_04": "PASS",
+    "package_install_rehearsal_ubuntu_26_04": "PASS",
+    "pip_audit": "BLOCKED_BASELINE_31_FINDINGS",
+    "cross_version_recovery": "BLOCKED_BASELINE_5_FINDINGS"
+  },
+  "safety": {
+    "tenant_scoped_destination_roots": true,
+    "oauth_and_device_acl_preserved": true,
+    "ssrf_protected": true,
+    "path_traversal_protected": true,
+    "max_upload_bytes": 104857600,
+    "local_spool_mode": "0600",
+    "remote_atomic_no_overwrite": true,
+    "trusted_directory_owner_checked": true,
+    "sha256_verified_on_host": true,
+    "production_services_changed": false,
+    "production_registry_changed": false
+  }
+}
