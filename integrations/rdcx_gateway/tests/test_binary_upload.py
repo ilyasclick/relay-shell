@@ -393,7 +393,7 @@ class GatewayUploadTests(unittest.IsolatedAsyncioTestCase):
             patch.object(gateway, "_backend_call", new=AsyncMock()) as backend,
             self.assertRaises(PermissionError),
         ):
-            await gateway.upload_file("test-linux", "/tmp/rdcx-upload-test/file.bin", self._file())
+            await gateway.upload_file("test-linux", self._file(), "/tmp/rdcx-upload-test/file.bin")
         download.assert_not_called()
         backend.assert_not_awaited()
 
@@ -405,8 +405,8 @@ class GatewayUploadTests(unittest.IsolatedAsyncioTestCase):
         ):
             await gateway.upload_file(
                 "test-linux",
-                "/tmp/rdcx-upload-test/../secret.bin",
                 self._file(),
+                "/tmp/rdcx-upload-test/../secret.bin",
             )
         download.assert_not_called()
         backend.assert_not_awaited()
@@ -446,7 +446,7 @@ class GatewayUploadTests(unittest.IsolatedAsyncioTestCase):
                 patch.object(gateway, "_backend_call", new=fake_backend),
             ):
                 result = await gateway.upload_file(
-                    "test-linux", "/tmp/rdcx-upload-test/fixture.bin", self._file()
+                    "test-linux", self._file(), "/tmp/rdcx-upload-test/fixture.bin"
                 )
             self.assertEqual(result["status"], "COMPLETED")
             self.assertEqual(result["sha256"], digest)
@@ -491,7 +491,7 @@ class GatewayUploadTests(unittest.IsolatedAsyncioTestCase):
                 self.assertRaisesRegex(RuntimeError, "cleanup was verified"),
             ):
                 await gateway.upload_file(
-                    "test-linux", "/tmp/rdcx-upload-test/fixture.bin", self._file()
+                    "test-linux", self._file(), "/tmp/rdcx-upload-test/fixture.bin"
                 )
             self.assertEqual(calls, ["shell_exec", "ssh_upload", "shell_exec", "shell_exec"])
             self.assertFalse(local.exists())
@@ -531,7 +531,7 @@ class GatewayUploadTests(unittest.IsolatedAsyncioTestCase):
                 self.assertRaisesRegex(RuntimeError, "cleanup is unconfirmed"),
             ):
                 await gateway.upload_file(
-                    "test-linux", "/tmp/rdcx-upload-test/fixture.bin", self._file()
+                    "test-linux", self._file(), "/tmp/rdcx-upload-test/fixture.bin"
                 )
             self.assertEqual(calls, ["shell_exec", "ssh_upload", "shell_exec", "shell_exec"])
             self.assertFalse(local.exists())
